@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import * as Application from "expo-application";
 import {
   AudioModule,
   RecordingPresets,
@@ -14,6 +15,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -25,6 +27,7 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import {
+  checkAppVersion,
   createConversation,
   deleteConversation,
   getConversation,
@@ -32,11 +35,12 @@ import {
   streamMessage,
   uploadAttachment,
 } from "./src/api";
-import { ClaudeSpark } from "./src/components/ClaudeSpark";
+import { AssistantOrb } from "./src/components/AssistantOrb";
 import { HistoryDrawer } from "./src/components/HistoryDrawer";
 import { LoginScreen } from "./src/components/LoginScreen";
 import { MessageBubble } from "./src/components/MessageBubble";
 import { SettingsModal } from "./src/components/SettingsModal";
+import { UpdateModal } from "./src/components/UpdateModal";
 import {
   clearAuthSession,
   DEFAULT_SERVER_URL,
@@ -52,6 +56,13 @@ import type {
   PendingAttachment,
   ServerConfig,
 } from "./src/types";
+
+// Starter chips on the empty state; tapping one prefills the composer.
+const STARTERS = [
+  { label: "Write code", prompt: "Write code that " },
+  { label: "Explain", prompt: "Explain " },
+  { label: "Debug", prompt: "Help me debug " },
+];
 
 function ChatScreen() {
   const [config, setConfig] = useState<ServerConfig>({
@@ -73,6 +84,12 @@ function ChatScreen() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<{
+    currentBuild: number;
+    remoteBuild: number;
+    apkUrl: string;
+  } | null>(null);
+  const dismissedBuildRef = useRef<number | null>(null);
 
   const abortRef = useRef<(() => void) | null>(null);
   const flatListRef = useRef<FlatList<Message>>(null);
@@ -92,17 +109,54 @@ function ChatScreen() {
     }
   }, []);
 
+  const checkForAppUpdate = useCallback(async (serverUrl: string) => {
+    if (Platform.OS !== "android") return;
+    try {
+      const currentBuild = Number.parseInt(
+        Application.nativeBuildVersion ?? "1",
+        10
+      );
+      const remote = await checkAppVersion(serverUrl);
+      if (
+        remote.build > currentBuild &&
+        dismissedBuildRef.current !== remote.build
+      ) {
+        const cleanBase = serverUrl.trim().replace(/\/+$/, "");
+        const fullUrl = remote.url.startsWith("http")
+          ? remote.url
+          : `${cleanBase}${remote.url}`;
+        setUpdateInfo({
+          currentBuild,
+          remoteBuild: remote.build,
+          apkUrl: fullUrl,
+        });
+      }
+    } catch {
+      // Non-fatal: ignore update check errors when offline
+    }
+  }, []);
+
   useEffect(() => {
     loadSession().then((session) => {
       const cfg = { serverUrl: session.serverUrl, apiSecret: session.token };
       setConfig(cfg);
       setUser(session.user);
       setConfigLoaded(true);
+      checkForAppUpdate(session.serverUrl);
       if (session.token) {
         refreshConversations(cfg);
       }
     });
-  }, [refreshConversations]);
+  }, [refreshConversations, checkForAppUpdate]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active" && configLoaded) {
+        checkForAppUpdate(config.serverUrl);
+      }
+    });
+    return () => sub.remove();
+  }, [config.serverUrl, configLoaded, checkForAppUpdate]);
 
   const handleLoginSuccess = async (token: string, loggedInUser: AuthUser) => {
     await saveAuthSession(config.serverUrl, token, loggedInUser);
@@ -402,7 +456,7 @@ function ChatScreen() {
   if (!configLoaded) {
     return (
       <SafeAreaView style={styles.loadingWrap}>
-        <ActivityIndicator size="large" color="#3b82f6" />
+        <AssistantOrb size={72} streaming />
       </SafeAreaView>
     );
   }
@@ -422,6 +476,18 @@ function ChatScreen() {
           onClose={() => setSettingsOpen(false)}
           onSave={handleSaveConfig}
         />
+        {updateInfo && (
+          <UpdateModal
+            visible
+            currentBuild={updateInfo.currentBuild}
+            remoteBuild={updateInfo.remoteBuild}
+            apkUrl={updateInfo.apkUrl}
+            onDismiss={() => {
+              dismissedBuildRef.current = updateInfo.remoteBuild;
+              setUpdateInfo(null);
+            }}
+          />
+        )}
       </>
     );
   }
@@ -434,30 +500,37 @@ function ChatScreen() {
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => setDrawerOpen(true)}
-          hitSlop={10}
+          hitSlop={8}
           style={styles.iconBtn}
+          accessibilityLabel="Open conversations"
         >
-          <Ionicons name="menu" size={24} color="#f3f4f6" />
+          <Ionicons name="menu" size={20} color={ClaudeTheme.colors.textPrimary} />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle} numberOfLines={1}>
-          {activeTitle}
-        </Text>
+        <View style={styles.titlePill}>
+          <Text style={styles.headerTitle} numberOfLines={1}>
+            {activeTitle}
+          </Text>
+        </View>
 
         <View style={styles.headerRight}>
           <TouchableOpacity
             onPress={handleNewChat}
-            hitSlop={10}
+            hitSlop={8}
             style={styles.iconBtn}
+            accessibilityLabel="New chat"
           >
-            <Ionicons name="create-outline" size={22} color="#f3f4f6" />
+            <Ionicons name="create-outline" size={19} color={ClaudeTheme.colors.textPrimary} />
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => setSettingsOpen(true)}
-            hitSlop={10}
-            style={styles.iconBtn}
+            hitSlop={8}
+            style={styles.avatar}
+            accessibilityLabel="Server settings"
           >
-            <Ionicons name="settings-outline" size={22} color="#f3f4f6" />
+            <Text style={styles.avatarText}>
+              {(user?.email?.[0] ?? "?").toUpperCase()}
+            </Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -468,7 +541,7 @@ function ChatScreen() {
             {errorBanner}
           </Text>
           <TouchableOpacity onPress={() => setErrorBanner(null)}>
-            <Ionicons name="close" size={18} color="#fecaca" />
+            <Ionicons name="close" size={18} color={ClaudeTheme.colors.danger} />
           </TouchableOpacity>
         </View>
       )}
@@ -490,11 +563,24 @@ function ChatScreen() {
           }
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <ClaudeSpark size={42} />
-              <Text style={styles.emptyTitle}>How can I help you today?</Text>
-              <Text style={styles.emptySubtitle}>
-                Connected to Claude Code on your Oracle workspace.
+              <AssistantOrb size={132} />
+              <Text style={styles.emptyTitle}>
+                {user ? `${displayName(user.email)},\n` : ""}What do you want to build?
               </Text>
+              <Text style={styles.emptySubtitle}>
+                Claude Code on your Oracle workspace
+              </Text>
+              <View style={styles.starterRow}>
+                {STARTERS.map((s, i) => (
+                  <TouchableOpacity
+                    key={s.label}
+                    style={[styles.starterChip, i === 0 && styles.starterChipActive]}
+                    onPress={() => setInputText(s.prompt)}
+                  >
+                    <Text style={styles.starterText}>{s.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
             </View>
           }
           renderItem={({ item }) => (
@@ -511,12 +597,12 @@ function ChatScreen() {
             {pendingAttachments.map((att) => (
               <View key={att.localUri} style={styles.pendingChip}>
                 {att.uploading ? (
-                  <ActivityIndicator size="small" color="#93c5fd" />
+                  <ActivityIndicator size="small" color={ClaudeTheme.colors.accent} />
                 ) : (
                   <Ionicons
                     name={att.error ? "alert-circle" : "attach"}
                     size={14}
-                    color={att.error ? "#f87171" : "#93c5fd"}
+                    color={att.error ? ClaudeTheme.colors.danger : ClaudeTheme.colors.accent}
                   />
                 )}
                 <Text style={styles.pendingName} numberOfLines={1}>
@@ -529,38 +615,15 @@ function ChatScreen() {
                     )
                   }
                 >
-                  <Ionicons name="close-circle" size={16} color="#9ca3af" />
+                  <Ionicons name="close-circle" size={16} color={ClaudeTheme.colors.textMuted} />
                 </TouchableOpacity>
               </View>
             ))}
           </View>
         )}
 
-        {/* Composer */}
+        {/* Composer: input card with actions row underneath */}
         <View style={styles.composer}>
-          <TouchableOpacity
-            onPress={showAttachMenu}
-            style={styles.composerIconBtn}
-            disabled={isStreaming}
-          >
-            <Ionicons name="add" size={24} color="#d1d5db" />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            onPress={toggleVoiceRecording}
-            style={[
-              styles.composerIconBtn,
-              recorderState.isRecording && styles.recordingBtn,
-            ]}
-            disabled={isStreaming}
-          >
-            <Ionicons
-              name={recorderState.isRecording ? "stop" : "mic-outline"}
-              size={20}
-              color={recorderState.isRecording ? "#ffffff" : "#d1d5db"}
-            />
-          </TouchableOpacity>
-
           <TextInput
             style={styles.input}
             value={inputText}
@@ -570,28 +633,66 @@ function ChatScreen() {
                 ? "Recording voice note..."
                 : "Ask Claude anything..."
             }
-            placeholderTextColor="#6b7280"
+            placeholderTextColor={ClaudeTheme.colors.textMuted}
             multiline
             maxLength={12000}
             editable={!isStreaming}
           />
 
-          {isStreaming ? (
+          <View style={styles.composerActions}>
             <TouchableOpacity
-              onPress={() => {
-                abortRef.current?.();
-                setIsStreaming(false);
-                setStreamingMsgId(null);
-              }}
-              style={[styles.sendBtn, styles.stopBtn]}
+              onPress={showAttachMenu}
+              style={styles.composerIconBtn}
+              disabled={isStreaming}
+              accessibilityLabel="Attach"
             >
-              <Ionicons name="stop" size={18} color="#ffffff" />
+              <Ionicons name="add" size={22} color={ClaudeTheme.colors.textSecondary} />
             </TouchableOpacity>
-          ) : (
-            <TouchableOpacity onPress={handleSend} style={styles.sendBtn}>
-              <Ionicons name="arrow-up" size={20} color="#ffffff" />
+
+            <TouchableOpacity
+              onPress={toggleVoiceRecording}
+              style={[
+                styles.composerIconBtn,
+                recorderState.isRecording && styles.recordingBtn,
+              ]}
+              disabled={isStreaming}
+              accessibilityLabel={recorderState.isRecording ? "Stop recording" : "Record voice note"}
+            >
+              <Ionicons
+                name={recorderState.isRecording ? "stop" : "mic-outline"}
+                size={19}
+                color={
+                  recorderState.isRecording
+                    ? ClaudeTheme.colors.textPrimary
+                    : ClaudeTheme.colors.textSecondary
+                }
+              />
             </TouchableOpacity>
-          )}
+
+            <View style={styles.flex} />
+
+            {isStreaming ? (
+              <TouchableOpacity
+                onPress={() => {
+                  abortRef.current?.();
+                  setIsStreaming(false);
+                  setStreamingMsgId(null);
+                }}
+                style={[styles.sendBtn, styles.stopBtn]}
+                accessibilityLabel="Stop"
+              >
+                <Ionicons name="stop" size={16} color={ClaudeTheme.colors.textPrimary} />
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                onPress={handleSend}
+                style={styles.sendBtn}
+                accessibilityLabel="Send"
+              >
+                <Ionicons name="arrow-up" size={20} color={ClaudeTheme.colors.onButtonPrimary} />
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
       </KeyboardAvoidingView>
 
@@ -614,8 +715,27 @@ function ChatScreen() {
         onClose={() => setSettingsOpen(false)}
         onSave={handleSaveConfig}
       />
+
+      {updateInfo && (
+        <UpdateModal
+          visible
+          currentBuild={updateInfo.currentBuild}
+          remoteBuild={updateInfo.remoteBuild}
+          apkUrl={updateInfo.apkUrl}
+          onDismiss={() => {
+            dismissedBuildRef.current = updateInfo.remoteBuild;
+            setUpdateInfo(null);
+          }}
+        />
+      )}
     </SafeAreaView>
   );
+}
+
+// "jane.doe@x.com" -> "Jane"
+function displayName(email: string): string {
+  const first = email.split("@")[0].split(/[._-]/)[0] ?? "";
+  return first ? first[0].toUpperCase() + first.slice(1) : "Hi";
 }
 
 export default function App() {
@@ -626,55 +746,85 @@ export default function App() {
   );
 }
 
+const C = ClaudeTheme.colors;
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   loadingWrap: {
     flex: 1,
-    backgroundColor: ClaudeTheme.colors.bgCanvas,
+    backgroundColor: C.bgCanvas,
     justifyContent: "center",
     alignItems: "center",
   },
   container: {
     flex: 1,
-    backgroundColor: ClaudeTheme.colors.bgCanvas,
+    backgroundColor: C.bgCanvas,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderBottomWidth: 1,
-    borderBottomColor: ClaudeTheme.colors.borderSubtle,
+    paddingVertical: 10,
+    gap: 10,
+  },
+  titlePill: {
+    flex: 1,
+    alignItems: "center",
   },
   headerTitle: {
-    flex: 1,
-    color: ClaudeTheme.colors.textPrimary,
-    fontSize: 16,
-    fontWeight: "600",
-    marginHorizontal: 10,
+    maxWidth: "100%",
+    color: C.textPrimary,
+    fontSize: 15,
+    fontWeight: "500",
+    backgroundColor: C.bgSurface,
+    borderWidth: 1,
+    borderColor: C.borderSubtle,
+    borderRadius: ClaudeTheme.radii.pill,
+    overflow: "hidden",
+    paddingHorizontal: 14,
+    paddingVertical: 7,
   },
   headerRight: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 8,
   },
   iconBtn: {
-    padding: 6,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: C.bgSurface,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundImage: `linear-gradient(135deg, ${ClaudeTheme.orb.cyan}, ${ClaudeTheme.orb.violet} 50%, ${ClaudeTheme.orb.pink})`,
+  },
+  avatarText: {
+    color: C.onButtonPrimary,
+    fontSize: 16,
+    fontWeight: "700",
   },
   errorBanner: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: ClaudeTheme.colors.dangerBg,
-    borderBottomWidth: 1,
-    borderBottomColor: ClaudeTheme.colors.danger,
+    backgroundColor: C.dangerBg,
+    borderRadius: ClaudeTheme.radii.md,
+    marginHorizontal: 14,
+    marginBottom: 6,
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 10,
     gap: 10,
   },
   errorText: {
     flex: 1,
-    color: "#fecaca",
+    color: C.danger,
     fontSize: 13,
   },
   listContent: {
@@ -684,24 +834,48 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    paddingHorizontal: 32,
+    paddingHorizontal: 28,
   },
   emptyState: {
     alignItems: "center",
-    gap: 12,
+    gap: 14,
   },
   emptyTitle: {
-    color: ClaudeTheme.colors.textPrimary,
-    fontSize: 25,
-    fontWeight: "500",
-    fontFamily: ClaudeTheme.fonts.serif,
+    marginTop: 40,
+    color: C.textPrimary,
+    fontSize: 26,
+    lineHeight: 34,
+    fontWeight: "400",
+    letterSpacing: -0.3,
     textAlign: "center",
   },
   emptySubtitle: {
-    color: ClaudeTheme.colors.textMuted,
+    color: C.textMuted,
     fontSize: 14,
     textAlign: "center",
-    lineHeight: 20,
+  },
+  starterRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 8,
+    marginTop: 8,
+  },
+  starterChip: {
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: ClaudeTheme.radii.pill,
+    backgroundColor: C.bgSurface,
+    borderWidth: 1,
+    borderColor: C.bgSurface,
+  },
+  starterChipActive: {
+    backgroundColor: C.bgElevated,
+    borderColor: C.borderStrong,
+  },
+  starterText: {
+    color: C.textPrimary,
+    fontSize: 14.5,
   },
   pendingBar: {
     flexDirection: "row",
@@ -714,64 +888,61 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: ClaudeTheme.colors.bgSurface,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: ClaudeTheme.colors.borderSubtle,
+    backgroundColor: C.bgSurface,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: ClaudeTheme.radii.pill,
     maxWidth: 200,
   },
   pendingName: {
-    color: ClaudeTheme.colors.textSecondary,
+    color: C.textSecondary,
     fontSize: 12,
     maxWidth: 130,
   },
   composer: {
-    flexDirection: "row",
-    alignItems: "flex-end",
     marginHorizontal: 12,
     marginBottom: 8,
     marginTop: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    borderRadius: 26,
+    padding: 8,
+    borderRadius: ClaudeTheme.radii.lg,
     borderWidth: 1,
-    borderColor: ClaudeTheme.colors.borderStrong,
-    backgroundColor: ClaudeTheme.colors.bgElevated,
+    borderColor: C.borderSubtle,
+    backgroundColor: C.bgSurface,
+  },
+  input: {
+    minHeight: 40,
+    maxHeight: 140,
+    color: C.textPrimary,
+    paddingHorizontal: 10,
+    paddingTop: 8,
+    paddingBottom: 6,
+    fontSize: 16,
+  },
+  composerActions: {
+    flexDirection: "row",
+    alignItems: "center",
     gap: 6,
   },
   composerIconBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: ClaudeTheme.colors.bgSurface,
+    backgroundColor: C.bgUserBubble,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 1,
   },
   recordingBtn: {
-    backgroundColor: ClaudeTheme.colors.danger,
-  },
-  input: {
-    flex: 1,
-    minHeight: 38,
-    maxHeight: 120,
-    color: ClaudeTheme.colors.textPrimary,
-    paddingHorizontal: 8,
-    paddingVertical: 8,
-    fontSize: 15.5,
+    backgroundColor: C.danger,
   },
   sendBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: ClaudeTheme.colors.accentTerracotta,
+    backgroundColor: C.buttonPrimary,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 1,
   },
   stopBtn: {
-    backgroundColor: ClaudeTheme.colors.danger,
+    backgroundColor: C.danger,
   },
 });
