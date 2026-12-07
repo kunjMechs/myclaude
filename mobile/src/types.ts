@@ -43,6 +43,17 @@ export interface ConversationSummary {
   lastMessagePreview?: string;
 }
 
+export interface AuthUser {
+  id: string;
+  email: string;
+  role: string;
+}
+
+export interface LoginResponse {
+  token: string;
+  user: AuthUser;
+}
+
 export interface ServerConfig {
   serverUrl: string;
   apiSecret: string;

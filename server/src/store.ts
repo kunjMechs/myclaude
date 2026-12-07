@@ -37,6 +37,43 @@ export interface ConversationSummary {
   lastMessagePreview?: string;
 }
 
+export interface UserRecord {
+  id: string;
+  email: string;
+  passwordHash: string;
+  role: string;
+  isActive: boolean;
+}
+
+export async function findUserByEmail(email: string): Promise<UserRecord | null> {
+  const { rows } = await pool.query<{
+    id: string;
+    email: string;
+    password_hash: string;
+    role: string;
+    is_active: boolean;
+  }>(
+    `
+    SELECT u.id, u.email, u.password_hash, r.name AS role, u.is_active
+    FROM users u
+    INNER JOIN user_roles r ON r.id = u.role_id
+    WHERE LOWER(u.email) = LOWER($1)
+    LIMIT 1
+  `,
+    [email.trim()]
+  );
+
+  if (rows.length === 0) return null;
+  const u = rows[0];
+  return {
+    id: u.id,
+    email: u.email,
+    passwordHash: u.password_hash,
+    role: u.role,
+    isActive: u.is_active,
+  };
+}
+
 export async function listConversations(): Promise<ConversationSummary[]> {
   const { rows } = await pool.query<{
     id: string;
