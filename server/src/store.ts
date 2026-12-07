@@ -74,7 +74,184 @@ export async function findUserByEmail(email: string): Promise<UserRecord | null>
   };
 }
 
-export async function listConversations(): Promise<ConversationSummary[]> {
+export interface UserPreferences {
+  haptics?: boolean;
+}
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  role: string;
+  username: string | null;
+  displayName: string | null;
+  avatarUrl: string | null;
+  preferences: UserPreferences;
+  createdAt: string;
+  lastLoginAt: string | null;
+}
+
+interface UserRow {
+  id: string;
+  email: string;
+  role: string;
+  username: string | null;
+  display_name: string | null;
+  avatar_path: string | null;
+  preferences: UserPreferences | null;
+  created_at: Date;
+  last_login_at: Date | null;
+}
+
+const USER_SELECT = `
+  SELECT u.id, u.email, r.name AS role, u.username, u.display_name, u.avatar_path,
+         u.preferences, u.created_at, u.last_login_at
+  FROM users u
+  INNER JOIN user_roles r ON r.id = u.role_id
+`;
+
+function toProfile(u: UserRow): UserProfile {
+  return {
+    id: u.id,
+    email: u.email,
+    role: u.role,
+    username: u.username,
+    displayName: u.display_name,
+    // Filename changes on every upload, so it doubles as a cache-buster.
+    avatarUrl: u.avatar_path
+      ? `/api/users/${u.id}/avatar?v=${encodeURIComponent(u.avatar_path.split("/").pop() ?? "")}`
+      : null,
+    preferences: u.preferences ?? {},
+    createdAt: u.created_at.toISOString(),
+    lastLoginAt: u.last_login_at ? u.last_login_at.toISOString() : null,
+  };
+}
+
+export async function getUserProfile(userId: string): Promise<UserProfile | null> {
+  const { rows } = await pool.query<UserRow>(
+    `${USER_SELECT} WHERE u.id = $1 AND u.is_active = TRUE LIMIT 1`,
+    [userId]
+  );
+  return rows[0] ? toProfile(rows[0]) : null;
+}
+
+export async function getPasswordHash(userId: string): Promise<string | null> {
+  const { rows } = await pool.query<{ password_hash: string }>(
+    `SELECT password_hash FROM users WHERE id = $1 AND is_active = TRUE`,
+    [userId]
+  );
+  return rows[0]?.password_hash ?? null;
+}
+
+export async function isUsernameTaken(username: string, exceptUserId: string): Promise<boolean> {
+  const { rows } = await pool.query(
+    `SELECT 1 FROM users WHERE LOWER(username) = LOWER($1) AND id <> $2 LIMIT 1`,
+    [username, exceptUserId]
+  );
+  return rows.length > 0;
+}
+
+export async function updateUserProfile(
+  userId: string,
+  patch: {
+    username?: string | null;
+    displayName?: string | null;
+    preferences?: UserPreferences;
+  }
+): Promise<UserProfile | null> {
+  const sets: string[] = [];
+  const values: unknown[] = [userId];
+  if (patch.username !== undefined) {
+    values.push(patch.username);
+    sets.push(`username = $${values.length}`);
+  }
+  if (patch.displayName !== undefined) {
+    values.push(patch.displayName);
+    sets.push(`display_name = $${values.length}`);
+  }
+  if (patch.preferences !== undefined) {
+    values.push(JSON.stringify(patch.preferences));
+    sets.push(`preferences = preferences || $${values.length}::jsonb`);
+  }
+  if (sets.length > 0) {
+    await pool.query(
+      `UPDATE users SET ${sets.join(", ")}, updated_at = NOW() WHERE id = $1`,
+      values
+    );
+  }
+  return getUserProfile(userId);
+}
+
+/** Sets (or clears) the avatar and returns the previous file path, for cleanup. */
+export async function setUserAvatar(
+  userId: string,
+  avatarPath: string | null
+): Promise<string | null> {
+  const { rows } = await pool.query<{ old_path: string | null }>(
+    `
+    UPDATE users u SET avatar_path = $2, updated_at = NOW()
+    FROM (SELECT avatar_path AS old_path FROM users WHERE id = $1) prev
+    WHERE u.id = $1
+    RETURNING prev.old_path
+  `,
+    [userId, avatarPath]
+  );
+  return rows[0]?.old_path ?? null;
+}
+
+export async function getAvatarPath(userId: string): Promise<string | null> {
+  const { rows } = await pool.query<{ avatar_path: string | null }>(
+    `SELECT avatar_path FROM users WHERE id = $1`,
+    [userId]
+  );
+  return rows[0]?.avatar_path ?? null;
+}
+
+export async function setPasswordHash(userId: string, passwordHash: string): Promise<void> {
+  await pool.query(
+    `UPDATE users SET password_hash = $2, updated_at = NOW() WHERE id = $1`,
+    [userId, passwordHash]
+  );
+}
+
+export async function touchLastLogin(userId: string): Promise<void> {
+  await pool.query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [userId]);
+}
+
+export async function countActiveAdmins(): Promise<number> {
+  const { rows } = await pool.query<{ n: string }>(`
+    SELECT COUNT(*)::text AS n FROM users u
+    INNER JOIN user_roles r ON r.id = u.role_id
+    WHERE r.name = 'admin' AND u.is_active = TRUE
+  `);
+  return Number(rows[0]?.n ?? 0);
+}
+
+/**
+ * Deletes the user (conversations, messages and attachment rows cascade) and
+ * returns every file path the caller should unlink from disk.
+ */
+export async function deleteUser(userId: string): Promise<string[]> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const files = await client.query<{ path: string }>(
+      `SELECT path FROM attachments WHERE user_id = $1
+       UNION ALL
+       SELECT avatar_path FROM users WHERE id = $1 AND avatar_path IS NOT NULL`,
+      [userId]
+    );
+    await client.query(`DELETE FROM users WHERE id = $1`, [userId]);
+    await client.query("COMMIT");
+    return files.rows.map((r) => r.path);
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function listConversations(userId: string): Promise<ConversationSummary[]> {
   const { rows } = await pool.query<{
     id: string;
     title: string;
@@ -100,9 +277,10 @@ export async function listConversations(): Promise<ConversationSummary[]> {
       ) AS last_message_preview
     FROM conversations c
     LEFT JOIN messages m ON m.conversation_id = c.id
+    WHERE c.user_id = $1
     GROUP BY c.id
     ORDER BY c.updated_at DESC
-  `);
+  `, [userId]);
 
   return rows.map((r) => ({
     id: r.id,
@@ -115,7 +293,10 @@ export async function listConversations(): Promise<ConversationSummary[]> {
   }));
 }
 
-export async function createConversation(title?: string): Promise<Conversation> {
+export async function createConversation(
+  userId: string,
+  title?: string
+): Promise<Conversation> {
   const id = uuidv4();
   const cleanTitle = title?.trim() || "New Chat";
   const { rows } = await pool.query<{
@@ -126,11 +307,11 @@ export async function createConversation(title?: string): Promise<Conversation> 
     updated_at: Date;
   }>(
     `
-    INSERT INTO conversations (id, title)
-    VALUES ($1, $2)
+    INSERT INTO conversations (id, title, user_id)
+    VALUES ($1, $2, $3)
     RETURNING id, title, claude_session_id, created_at, updated_at
   `,
-    [id, cleanTitle]
+    [id, cleanTitle, userId]
   );
 
   const row = rows[0];
@@ -144,7 +325,10 @@ export async function createConversation(title?: string): Promise<Conversation> 
   };
 }
 
-export async function getConversation(id: string): Promise<Conversation | null> {
+export async function getConversation(
+  id: string,
+  userId: string
+): Promise<Conversation | null> {
   const convRes = await pool.query<{
     id: string;
     title: string;
@@ -155,9 +339,9 @@ export async function getConversation(id: string): Promise<Conversation | null> 
     `
     SELECT id, title, claude_session_id, created_at, updated_at
     FROM conversations
-    WHERE id = $1
+    WHERE id = $1 AND user_id = $2
   `,
-    [id]
+    [id, userId]
   );
 
   if (convRes.rows.length === 0) return null;
@@ -305,22 +489,31 @@ export async function updateConversationSession(
   );
 }
 
-export async function deleteConversation(id: string): Promise<boolean> {
-  const res = await pool.query(`DELETE FROM conversations WHERE id = $1`, [id]);
+export async function deleteConversation(id: string, userId: string): Promise<boolean> {
+  const res = await pool.query(
+    `DELETE FROM conversations WHERE id = $1 AND user_id = $2`,
+    [id, userId]
+  );
   return (res.rowCount ?? 0) > 0;
 }
 
-export async function saveAttachmentMeta(att: Attachment): Promise<void> {
+export async function clearConversations(userId: string): Promise<number> {
+  const res = await pool.query(`DELETE FROM conversations WHERE user_id = $1`, [userId]);
+  return res.rowCount ?? 0;
+}
+
+export async function saveAttachmentMeta(att: Attachment, userId: string): Promise<void> {
   await pool.query(
     `
-    INSERT INTO attachments (id, filename, original_name, mime_type, size, path)
-    VALUES ($1, $2, $3, $4, $5, $6)
+    INSERT INTO attachments (id, filename, original_name, mime_type, size, path, user_id)
+    VALUES ($1, $2, $3, $4, $5, $6, $7)
   `,
-    [att.id, att.filename, att.originalName, att.mimeType, att.size, att.path]
+    [att.id, att.filename, att.originalName, att.mimeType, att.size, att.path, userId]
   );
 }
 
-export async function getAttachmentsByIds(ids: string[]): Promise<Attachment[]> {
+/** Only returns attachments the user uploaded; foreign IDs are silently dropped. */
+export async function getAttachmentsByIds(ids: string[], userId: string): Promise<Attachment[]> {
   if (ids.length === 0) return [];
   const { rows } = await pool.query<{
     id: string;
@@ -333,9 +526,9 @@ export async function getAttachmentsByIds(ids: string[]): Promise<Attachment[]> 
     `
     SELECT id, filename, original_name, mime_type, size, path
     FROM attachments
-    WHERE id = ANY($1::uuid[])
+    WHERE id = ANY($1::uuid[]) AND user_id = $2
   `,
-    [ids]
+    [ids, userId]
   );
 
   return rows.map((a) => ({

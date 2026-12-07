@@ -1,6 +1,5 @@
 import { Pool } from "pg";
 import { v4 as uuidv4 } from "uuid";
-import { hashPassword } from "./auth.js";
 import { config } from "./config.js";
 
 export const pool = new Pool({
@@ -62,15 +61,56 @@ export async function initDatabase(): Promise<void> {
 
     CREATE INDEX IF NOT EXISTS idx_attachments_message_id
       ON attachments (message_id);
+
+    -- Profile columns (additive; existing rows keep NULLs / defaults).
+    ALTER TABLE users
+      ADD COLUMN IF NOT EXISTS username TEXT,
+      ADD COLUMN IF NOT EXISTS display_name TEXT,
+      ADD COLUMN IF NOT EXISTS avatar_path TEXT,
+      ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS preferences JSONB NOT NULL DEFAULT '{}'::jsonb;
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_lower
+      ON users (LOWER(username));
+
+    ALTER TABLE attachments
+      ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id) ON DELETE CASCADE;
+
+    CREATE INDEX IF NOT EXISTS idx_conversations_user_updated
+      ON conversations (user_id, updated_at DESC);
   `);
 
-  await seedDefaultRolesAndUser();
+  await seedDefaultRoles();
+  await backfillOwnership();
 }
 
-async function seedDefaultRolesAndUser(): Promise<void> {
-  const adminRoleId = uuidv4();
-  const userRoleId = uuidv4();
+/**
+ * Rows created before per-user scoping have no owner. Conversations go to the
+ * oldest admin; attachments follow their conversation (or that admin when unattached).
+ */
+async function backfillOwnership(): Promise<void> {
+  const adminRes = await pool.query<{ id: string }>(`
+    SELECT u.id FROM users u
+    INNER JOIN user_roles r ON r.id = u.role_id
+    WHERE r.name = 'admin'
+    ORDER BY u.created_at ASC
+    LIMIT 1
+  `);
+  const adminId = adminRes.rows[0]?.id;
+  if (!adminId) return;
 
+  await pool.query(`UPDATE conversations SET user_id = $1 WHERE user_id IS NULL`, [adminId]);
+  await pool.query(`
+    UPDATE attachments a
+    SET user_id = c.user_id
+    FROM messages m
+    INNER JOIN conversations c ON c.id = m.conversation_id
+    WHERE a.message_id = m.id AND a.user_id IS NULL
+  `);
+  await pool.query(`UPDATE attachments SET user_id = $1 WHERE user_id IS NULL`, [adminId]);
+}
+
+async function seedDefaultRoles(): Promise<void> {
   await pool.query(
     `
     INSERT INTO user_roles (id, name, description)
@@ -78,29 +118,6 @@ async function seedDefaultRolesAndUser(): Promise<void> {
            ($2, 'user', 'Standard application user')
     ON CONFLICT (name) DO NOTHING
   `,
-    [adminRoleId, userRoleId]
+    [uuidv4(), uuidv4()]
   );
-
-  const roleRes = await pool.query<{ id: string }>(
-    `SELECT id FROM user_roles WHERE name = 'admin' LIMIT 1`
-  );
-  const resolvedAdminRoleId = roleRes.rows[0]?.id;
-  if (!resolvedAdminRoleId) return;
-
-  const defaultEmail = "kunjprajapati38@gmail.com";
-  const existing = await pool.query<{ id: string }>(
-    `SELECT id FROM users WHERE LOWER(email) = LOWER($1) LIMIT 1`,
-    [defaultEmail]
-  );
-
-  if (existing.rows.length === 0) {
-    const passwordHash = hashPassword("Kunj@1234");
-    await pool.query(
-      `
-      INSERT INTO users (id, email, password_hash, role_id)
-      VALUES ($1, $2, $3, $4)
-    `,
-      [uuidv4(), defaultEmail, passwordHash, resolvedAdminRoleId]
-    );
-  }
 }

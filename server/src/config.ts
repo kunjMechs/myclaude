@@ -18,5 +18,6 @@ export const config = {
 export function ensureDirectories(): void {
   fs.mkdirSync(config.dataDir, { recursive: true });
   fs.mkdirSync(path.join(config.dataDir, "uploads"), { recursive: true });
+  fs.mkdirSync(path.join(config.dataDir, "avatars"), { recursive: true });
   fs.mkdirSync(config.workspaceDir, { recursive: true });
 }

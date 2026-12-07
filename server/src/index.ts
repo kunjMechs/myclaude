@@ -4,21 +4,33 @@ import multer from "multer";
 import fs from "node:fs";
 import path from "node:path";
 import { v4 as uuidv4, validate as isUuid } from "uuid";
-import { signAuthToken, verifyAuthToken, verifyPassword } from "./auth.js";
+import { hashPassword, signAuthToken, verifyAuthToken, verifyPassword } from "./auth.js";
 import { runClaude } from "./claudeRunner.js";
 import { config, ensureDirectories } from "./config.js";
 import { initDatabase } from "./db.js";
 import {
   type Attachment,
+  type UserPreferences,
   addMessage,
+  clearConversations,
+  countActiveAdmins,
   createConversation,
   deleteConversation,
+  deleteUser,
   findUserByEmail,
   getAttachmentsByIds,
+  getAvatarPath,
   getConversation,
+  getPasswordHash,
+  getUserProfile,
+  isUsernameTaken,
   listConversations,
   saveAttachmentMeta,
+  setPasswordHash,
+  setUserAvatar,
+  touchLastLogin,
   updateConversationSession,
+  updateUserProfile,
 } from "./store.js";
 
 ensureDirectories();
@@ -41,6 +53,29 @@ const upload = multer({
   storage,
   limits: { fileSize: 25 * 1024 * 1024 },
 });
+
+const AVATAR_TYPES: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+};
+
+const avatarUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, path.join(config.dataDir, "avatars")),
+    filename: (_req, file, cb) => cb(null, `${uuidv4()}${AVATAR_TYPES[file.mimetype]}`),
+  }),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => cb(null, file.mimetype in AVATAR_TYPES),
+});
+
+const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
+const MIN_PASSWORD = 8;
+
+function unlinkQuietly(filePath: string | null | undefined): void {
+  if (!filePath) return;
+  fs.promises.unlink(filePath).catch(() => {});
+}
 
 interface AuthedRequest extends Request {
   user?: { id: string; email: string; role: string };
@@ -69,8 +104,28 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): voi
     return;
   }
 
-  req.user = { id: payload.sub, email: payload.email, role: payload.role };
-  next();
+  // Tokens outlive account changes; reject deleted or deactivated users.
+  getUserProfile(payload.sub)
+    .then((profile) => {
+      if (!profile) {
+        res.status(401).json({ error: "Account no longer active" });
+        return;
+      }
+      req.user = { id: profile.id, email: profile.email, role: profile.role };
+      next();
+    })
+    .catch((err) => {
+      res.status(500).json({ error: err instanceof Error ? err.message : "Auth check failed" });
+    });
+}
+
+/** User-scoped routes need a signed-in account; the bare API secret has no owner. */
+function userId(req: AuthedRequest, res: Response): string | null {
+  if (!req.user) {
+    res.status(403).json({ error: "Sign in with your account" });
+    return null;
+  }
+  return req.user.id;
 }
 
 app.get("/health", (_req, res) => {
@@ -125,15 +180,9 @@ app.post("/api/auth/login", async (req, res) => {
       email: user.email,
       role: user.role,
     });
+    await touchLastLogin(user.id);
 
-    res.json({
-      token,
-      user: {
-        id: user.id,
-        email: user.email,
-        role: user.role,
-      },
-    });
+    res.json({ token, user: await getUserProfile(user.id) });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : "Login failed" });
   }
@@ -141,36 +190,180 @@ app.post("/api/auth/login", async (req, res) => {
 
 app.use("/api", requireAuth);
 
-app.get("/api/auth/me", (req: AuthedRequest, res) => {
-  res.json({ user: req.user ?? null });
+app.get("/api/auth/me", async (req: AuthedRequest, res) => {
+  res.json({ user: req.user ? await getUserProfile(req.user.id) : null });
 });
 
-app.get("/api/conversations", async (_req, res) => {
+app.patch("/api/me", async (req: AuthedRequest, res) => {
+  const uid = userId(req, res);
+  if (!uid) return;
+  const body = req.body ?? {};
+  const patch: { username?: string | null; displayName?: string | null; preferences?: UserPreferences } = {};
+
+  if (body.username !== undefined) {
+    const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
+    if (username && !USERNAME_RE.test(username)) {
+      res.status(400).json({ error: "Username must be 3–20 characters: a–z, 0–9 or _" });
+      return;
+    }
+    if (username && (await isUsernameTaken(username, uid))) {
+      res.status(409).json({ error: "That username is taken" });
+      return;
+    }
+    patch.username = username || null;
+  }
+
+  if (body.displayName !== undefined) {
+    const displayName = typeof body.displayName === "string" ? body.displayName.trim() : "";
+    if (displayName.length > 40) {
+      res.status(400).json({ error: "Display name must be 40 characters or fewer" });
+      return;
+    }
+    patch.displayName = displayName || null;
+  }
+
+  if (body.preferences !== undefined) {
+    const prefs = body.preferences;
+    if (typeof prefs !== "object" || prefs === null) {
+      res.status(400).json({ error: "Invalid preferences" });
+      return;
+    }
+    patch.preferences = {};
+    if (typeof prefs.haptics === "boolean") patch.preferences.haptics = prefs.haptics;
+  }
+
   try {
-    const conversations = await listConversations();
+    res.json({ user: await updateUserProfile(uid, patch) });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "Profile update failed" });
+  }
+});
+
+app.post("/api/me/avatar", avatarUpload.single("avatar"), async (req: AuthedRequest, res) => {
+  const uid = userId(req, res);
+  if (!uid) {
+    unlinkQuietly(req.file?.path);
+    return;
+  }
+  if (!req.file) {
+    res.status(400).json({ error: "Upload a JPEG, PNG or WebP image under 5 MB" });
+    return;
+  }
+  try {
+    unlinkQuietly(await setUserAvatar(uid, req.file.path));
+    res.json({ user: await getUserProfile(uid) });
+  } catch (err) {
+    unlinkQuietly(req.file.path);
+    res.status(500).json({ error: err instanceof Error ? err.message : "Avatar save failed" });
+  }
+});
+
+app.delete("/api/me/avatar", async (req: AuthedRequest, res) => {
+  const uid = userId(req, res);
+  if (!uid) return;
+  try {
+    unlinkQuietly(await setUserAvatar(uid, null));
+    res.json({ user: await getUserProfile(uid) });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "Avatar removal failed" });
+  }
+});
+
+app.get("/api/users/:id/avatar", async (req, res) => {
+  if (!isUuid(req.params.id)) {
+    res.status(400).json({ error: "Invalid user ID" });
+    return;
+  }
+  const avatarPath = await getAvatarPath(req.params.id);
+  if (!avatarPath || !fs.existsSync(avatarPath)) {
+    res.status(404).json({ error: "No avatar" });
+    return;
+  }
+  res.setHeader("Cache-Control", "private, max-age=86400");
+  res.sendFile(avatarPath);
+});
+
+app.post("/api/me/password", async (req: AuthedRequest, res) => {
+  const uid = userId(req, res);
+  if (!uid) return;
+  const current = typeof req.body?.currentPassword === "string" ? req.body.currentPassword : "";
+  const next = typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
+  if (next.length < MIN_PASSWORD) {
+    res.status(400).json({ error: `New password must be at least ${MIN_PASSWORD} characters` });
+    return;
+  }
+  const hash = await getPasswordHash(uid);
+  if (!hash || !verifyPassword(current, hash)) {
+    res.status(401).json({ error: "Current password is incorrect" });
+    return;
+  }
+  await setPasswordHash(uid, hashPassword(next));
+  res.json({ ok: true });
+});
+
+app.delete("/api/me", async (req: AuthedRequest, res) => {
+  const uid = userId(req, res);
+  if (!uid) return;
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+  const hash = await getPasswordHash(uid);
+  if (!hash || !verifyPassword(password, hash)) {
+    res.status(401).json({ error: "Password is incorrect" });
+    return;
+  }
+  if (req.user?.role === "admin" && (await countActiveAdmins()) <= 1) {
+    res.status(409).json({ error: "You are the only admin; this account can't be deleted" });
+    return;
+  }
+  try {
+    for (const file of await deleteUser(uid)) unlinkQuietly(file);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "Account deletion failed" });
+  }
+});
+
+app.delete("/api/conversations", async (req: AuthedRequest, res) => {
+  const uid = userId(req, res);
+  if (!uid) return;
+  try {
+    res.json({ deleted: await clearConversations(uid) });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "Database error" });
+  }
+});
+
+app.get("/api/conversations", async (req: AuthedRequest, res) => {
+  const uid = userId(req, res);
+  if (!uid) return;
+  try {
+    const conversations = await listConversations(uid);
     res.json({ conversations });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : "Database error" });
   }
 });
 
-app.post("/api/conversations", async (req, res) => {
+app.post("/api/conversations", async (req: AuthedRequest, res) => {
+  const uid = userId(req, res);
+  if (!uid) return;
   try {
     const title = typeof req.body?.title === "string" ? req.body.title : undefined;
-    const conv = await createConversation(title);
+    const conv = await createConversation(uid, title);
     res.status(201).json({ conversation: conv });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : "Database error" });
   }
 });
 
-app.get("/api/conversations/:id", async (req, res) => {
+app.get("/api/conversations/:id", async (req: AuthedRequest, res) => {
+  const uid = userId(req, res);
+  if (!uid) return;
   if (!isUuid(req.params.id)) {
     res.status(400).json({ error: "Invalid conversation ID" });
     return;
   }
   try {
-    const conv = await getConversation(req.params.id);
+    const conv = await getConversation(req.params.id as string, uid);
     if (!conv) {
       res.status(404).json({ error: "Conversation not found" });
       return;
@@ -181,13 +374,15 @@ app.get("/api/conversations/:id", async (req, res) => {
   }
 });
 
-app.delete("/api/conversations/:id", async (req, res) => {
+app.delete("/api/conversations/:id", async (req: AuthedRequest, res) => {
+  const uid = userId(req, res);
+  if (!uid) return;
   if (!isUuid(req.params.id)) {
     res.status(400).json({ error: "Invalid conversation ID" });
     return;
   }
   try {
-    const deleted = await deleteConversation(req.params.id);
+    const deleted = await deleteConversation(req.params.id as string, uid);
     if (!deleted) {
       res.status(404).json({ error: "Conversation not found" });
       return;
@@ -198,7 +393,12 @@ app.delete("/api/conversations/:id", async (req, res) => {
   }
 });
 
-app.post("/api/uploads", upload.single("file"), async (req, res) => {
+app.post("/api/uploads", upload.single("file"), async (req: AuthedRequest, res) => {
+  const uid = userId(req, res);
+  if (!uid) {
+    unlinkQuietly(req.file?.path);
+    return;
+  }
   if (!req.file) {
     res.status(400).json({ error: "No file uploaded" });
     return;
@@ -213,20 +413,22 @@ app.post("/api/uploads", upload.single("file"), async (req, res) => {
       size: req.file.size,
       path: req.file.path,
     };
-    await saveAttachmentMeta(attachment);
+    await saveAttachmentMeta(attachment, uid);
     res.status(201).json({ attachment });
   } catch (err) {
     res.status(500).json({ error: err instanceof Error ? err.message : "Upload save failed" });
   }
 });
 
-app.post("/api/conversations/:id/messages", async (req, res) => {
+app.post("/api/conversations/:id/messages", async (req: AuthedRequest, res) => {
+  const uid = userId(req, res);
+  if (!uid) return;
   if (!isUuid(req.params.id)) {
     res.status(400).json({ error: "Invalid conversation ID" });
     return;
   }
 
-  const conv = await getConversation(req.params.id);
+  const conv = await getConversation(req.params.id as string, uid);
   if (!conv) {
     res.status(404).json({ error: "Conversation not found" });
     return;
@@ -244,7 +446,7 @@ app.post("/api/conversations/:id/messages", async (req, res) => {
     return;
   }
 
-  const attachments = await getAttachmentsByIds(attachmentIds);
+  const attachments = await getAttachmentsByIds(attachmentIds, uid);
   const newTitle =
     conv.messages.length === 0 && conv.title === "New Chat" && text
       ? text.slice(0, 48) + (text.length > 48 ? "..." : "")

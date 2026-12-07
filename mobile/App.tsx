@@ -58,13 +58,6 @@ import type {
   ServerConfig,
 } from "./src/types";
 
-// Starter chips on the empty state; tapping one prefills the composer.
-const STARTERS = [
-  { label: "Write code", prompt: "Write code that " },
-  { label: "Explain", prompt: "Explain " },
-  { label: "Debug", prompt: "Help me debug " },
-];
-
 function ChatScreen() {
   const [config, setConfig] = useState<ServerConfig>({
     serverUrl: DEFAULT_SERVER_URL,
@@ -573,20 +566,6 @@ function ChatScreen() {
               <Text style={styles.emptyTitle}>
                 {user ? `${displayName(user.email)},\n` : ""}What do you want to build?
               </Text>
-              <Text style={styles.emptySubtitle}>
-                Claude Code on your Oracle workspace
-              </Text>
-              <View style={styles.starterRow}>
-                {STARTERS.map((s) => (
-                  <TouchableOpacity
-                    key={s.label}
-                    style={styles.starterChip}
-                    onPress={() => setInputText(s.prompt)}
-                  >
-                    <Text style={styles.starterText}>{s.label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
             </View>
           }
           renderItem={({ item }) => (
@@ -860,30 +839,6 @@ const styles = StyleSheet.create({
     fontWeight: "400",
     letterSpacing: -0.3,
     textAlign: "center",
-  },
-  emptySubtitle: {
-    color: C.textMuted,
-    fontSize: 14,
-    textAlign: "center",
-  },
-  starterRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: 8,
-    marginTop: 8,
-  },
-  starterChip: {
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: ClaudeTheme.radii.pill,
-    backgroundColor: C.bgSurface,
-    borderWidth: 1,
-    borderColor: C.bgSurface,
-  },
-  starterText: {
-    color: C.textPrimary,
-    fontSize: 14.5,
   },
   pendingBar: {
     flexDirection: "row",
