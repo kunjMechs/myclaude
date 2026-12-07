@@ -1,18 +1,18 @@
 import { Platform } from "react-native";
 
 /**
- * Warm obsidian & terracotta design tokens inspired by Anthropic's Claude mobile design system (CDS).
+ * True-AMOLED DarkTheme (#000000 canvas) with warm terracotta & ivory accents.
  */
 export const ClaudeTheme = {
   colors: {
-    bgCanvas: "#141413",
-    bgElevated: "#1F1E1D",
-    bgSurface: "#262523",
-    bgUserBubble: "#2B2A27",
-    bgCode: "#0F0F0E",
-    bgCodeHeader: "#1A1918",
-    borderSubtle: "#2F2E2B",
-    borderStrong: "#3F3D39",
+    bgCanvas: "#000000",
+    bgElevated: "#0C0C0B",
+    bgSurface: "#141413",
+    bgUserBubble: "#181715",
+    bgCode: "#050505",
+    bgCodeHeader: "#111110",
+    borderSubtle: "#1F1E1C",
+    borderStrong: "#2E2C28",
     textPrimary: "#F4F3EE",
     textSecondary: "#B0ADA5",
     textMuted: "#7E7B73",
