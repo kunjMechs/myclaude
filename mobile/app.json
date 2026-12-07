@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "myClaude",
+    "slug": "myclaude",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.kunjmechs.myclaude",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Record voice messages to send to Claude.",
+        "NSPhotoLibraryUsageDescription": "Attach images to your Claude conversations.",
+        "NSCameraUsageDescription": "Take photos to attach to your Claude conversations."
+      }
+    },
+    "android": {
+      "package": "com.kunjmechs.myclaude",
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#111318",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Attach images to your Claude conversations.",
+          "cameraPermission": "Take photos to attach to your Claude conversations."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Record voice messages to send to Claude."
+        }
+      ]
+    ],
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}
