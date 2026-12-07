@@ -216,7 +216,7 @@ export function AccountScreen({ user, config, onBack, onUserUpdated, onAccountDe
               maxLength={40}
             />
           </Field>
-          <View style={settingsStyles.divider} />
+          <View style={styles.fieldDivider} />
           <Field label="Username">
             <Text style={styles.at}>@</Text>
             <TextInput
@@ -230,7 +230,7 @@ export function AccountScreen({ user, config, onBack, onUserUpdated, onAccountDe
               maxLength={20}
             />
           </Field>
-          <View style={settingsStyles.divider} />
+          <View style={styles.fieldDivider} />
           <Field label="Email">
             <Text style={[styles.input, styles.readonly]} numberOfLines={1}>
               {user?.email}
@@ -252,9 +252,9 @@ export function AccountScreen({ user, config, onBack, onUserUpdated, onAccountDe
         <Text style={settingsStyles.sectionLabel}>Password</Text>
         <View style={settingsStyles.group}>
           <PasswordField label="Current" value={currentPw} onChange={setCurrentPw} />
-          <View style={settingsStyles.divider} />
+          <View style={styles.fieldDivider} />
           <PasswordField label="New" value={newPw} onChange={setNewPw} />
-          <View style={settingsStyles.divider} />
+          <View style={styles.fieldDivider} />
           <PasswordField label="Confirm" value={confirmPw} onChange={setConfirmPw} />
         </View>
         {pwMsg && <Text style={pwMsg.ok ? styles.hintOk : styles.hintError}>{pwMsg.text}</Text>}
@@ -404,6 +404,7 @@ const styles = StyleSheet.create({
   },
   primaryText: { color: C.onButtonPrimary, fontSize: 15.5, fontWeight: "600" },
   disabled: { opacity: 0.4 },
+  fieldDivider: { height: 1, backgroundColor: C.borderSubtle, marginLeft: 16 },
   dangerGroup: { borderColor: C.dangerBg },
   dangerBody: { padding: 16, gap: 12 },
   dangerText: { color: C.textSecondary, fontSize: 14, lineHeight: 20 },
