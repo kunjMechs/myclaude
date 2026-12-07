@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
@@ -13,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { loginWithEmail } from "../api";
+import { ClaudeTheme } from "../theme";
 import type { AuthUser } from "../types";
 
 interface Props {
@@ -37,10 +39,13 @@ export function LoginScreen({ serverUrl, onSuccess, onOpenSettings }: Props) {
 
     setLoading(true);
     setError(null);
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
       const res = await loginWithEmail(serverUrl, trimmedEmail, password);
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await onSuccess(res.token, res.user);
     } catch (err) {
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       setError(err instanceof Error ? err.message : "Sign in failed");
     } finally {
       setLoading(false);
@@ -138,7 +143,7 @@ export function LoginScreen({ serverUrl, onSuccess, onOpenSettings }: Props) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0f1117",
+    backgroundColor: ClaudeTheme.colors.bgCanvas,
   },
   topBar: {
     flexDirection: "row",
@@ -162,25 +167,26 @@ const styles = StyleSheet.create({
   logo: {
     width: 84,
     height: 84,
-    borderRadius: 20,
+    borderRadius: 22,
     marginBottom: 14,
   },
   title: {
-    color: "#f9fafb",
-    fontSize: 28,
-    fontWeight: "700",
+    color: ClaudeTheme.colors.textPrimary,
+    fontSize: 30,
+    fontWeight: "600",
+    fontFamily: ClaudeTheme.fonts.serif,
     letterSpacing: -0.3,
   },
   subtitle: {
-    color: "#9ca3af",
+    color: ClaudeTheme.colors.textMuted,
     fontSize: 14,
-    marginTop: 4,
+    marginTop: 6,
   },
   card: {
-    backgroundColor: "#14171f",
-    borderRadius: 18,
+    backgroundColor: ClaudeTheme.colors.bgElevated,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: "#262b36",
+    borderColor: ClaudeTheme.colors.borderSubtle,
     padding: 20,
     gap: 10,
   },
@@ -188,10 +194,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "rgba(239, 68, 68, 0.14)",
-    borderColor: "#ef4444",
+    backgroundColor: ClaudeTheme.colors.dangerBg,
+    borderColor: ClaudeTheme.colors.danger,
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 12,
     padding: 10,
     marginBottom: 4,
   },
@@ -201,17 +207,17 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   label: {
-    color: "#d1d5db",
+    color: ClaudeTheme.colors.textSecondary,
     fontSize: 13,
     fontWeight: "600",
     marginTop: 4,
   },
   input: {
-    backgroundColor: "#1b1f2a",
-    color: "#f9fafb",
+    backgroundColor: ClaudeTheme.colors.bgSurface,
+    color: ClaudeTheme.colors.textPrimary,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#2d3340",
+    borderColor: ClaudeTheme.colors.borderStrong,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
@@ -219,14 +225,14 @@ const styles = StyleSheet.create({
   passwordWrap: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#1b1f2a",
+    backgroundColor: ClaudeTheme.colors.bgSurface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#2d3340",
+    borderColor: ClaudeTheme.colors.borderStrong,
   },
   passwordInput: {
     flex: 1,
-    color: "#f9fafb",
+    color: ClaudeTheme.colors.textPrimary,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
@@ -235,8 +241,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   loginBtn: {
-    backgroundColor: "#2563eb",
-    borderRadius: 12,
+    backgroundColor: ClaudeTheme.colors.accentTerracotta,
+    borderRadius: 14,
     paddingVertical: 14,
     alignItems: "center",
     marginTop: 10,

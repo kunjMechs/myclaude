@@ -1,14 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
+import * as Haptics from "expo-haptics";
 import React, { useMemo, useState } from "react";
-import {
-  Platform,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
+import { ClaudeTheme } from "../theme";
 import type { Message } from "../types";
+import { ClaudeSpark } from "./ClaudeSpark";
 
 interface Props {
   message: Message;
@@ -54,6 +52,7 @@ function splitCodeBlocks(text: string): Segment[] {
 
 export function MessageBubble({ message, isStreaming }: Props) {
   const isUser = message.role === "user";
+  const reducedMotion = useReducedMotion();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const segments = useMemo(
     () => splitCodeBlocks(message.content),
@@ -61,58 +60,79 @@ export function MessageBubble({ message, isStreaming }: Props) {
   );
 
   const copyText = async (text: string, key: string) => {
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await Clipboard.setStringAsync(text);
     setCopiedId(key);
     setTimeout(() => setCopiedId((prev) => (prev === key ? null : prev)), 1500);
   };
 
-  return (
-    <View style={[styles.row, isUser ? styles.rowUser : styles.rowAssistant]}>
-      <View
-        style={[
-          styles.bubble,
-          isUser ? styles.bubbleUser : styles.bubbleAssistant,
-        ]}
+  if (isUser) {
+    return (
+      <Animated.View
+        entering={reducedMotion ? undefined : FadeIn.duration(160)}
+        style={styles.userRow}
       >
-        <View style={styles.headerRow}>
-          <Text style={styles.roleLabel}>{isUser ? "You" : "Claude"}</Text>
-          {!isStreaming && message.content.length > 0 && (
-            <TouchableOpacity
-              onPress={() => copyText(message.content, "full")}
-              hitSlop={8}
-            >
-              <Ionicons
-                name={copiedId === "full" ? "checkmark" : "copy-outline"}
-                size={14}
-                color="#9ca3af"
-              />
-            </TouchableOpacity>
+        <View style={styles.userBubble}>
+          {message.attachments && message.attachments.length > 0 && (
+            <View style={styles.attachmentsWrap}>
+              {message.attachments.map((att) => (
+                <View key={att.id} style={styles.attChip}>
+                  <Ionicons
+                    name={
+                      att.mimeType.startsWith("image/")
+                        ? "image-outline"
+                        : att.mimeType.startsWith("audio/")
+                        ? "mic-outline"
+                        : "document-outline"
+                    }
+                    size={13}
+                    color={ClaudeTheme.colors.accentTerracotta}
+                  />
+                  <Text style={styles.attText} numberOfLines={1}>
+                    {att.originalName}
+                  </Text>
+                </View>
+              ))}
+            </View>
           )}
+          <Text style={styles.userText} selectable>
+            {message.content}
+          </Text>
         </View>
+      </Animated.View>
+    );
+  }
 
-        {message.attachments && message.attachments.length > 0 && (
-          <View style={styles.attachmentsWrap}>
-            {message.attachments.map((att) => (
-              <View key={att.id} style={styles.attChip}>
-                <Ionicons
-                  name={
-                    att.mimeType.startsWith("image/")
-                      ? "image-outline"
-                      : att.mimeType.startsWith("audio/")
-                      ? "mic-outline"
-                      : "document-outline"
-                  }
-                  size={13}
-                  color="#93c5fd"
-                />
-                <Text style={styles.attText} numberOfLines={1}>
-                  {att.originalName}
-                </Text>
-              </View>
-            ))}
-          </View>
+  return (
+    <Animated.View
+      entering={reducedMotion ? undefined : FadeIn.duration(180)}
+      style={styles.assistantRow}
+    >
+      <View style={styles.assistantHeader}>
+        <View style={styles.assistantBrand}>
+          <ClaudeSpark size={16} streaming={Boolean(isStreaming)} />
+          <Text style={styles.assistantLabel}>Claude</Text>
+        </View>
+        {!isStreaming && message.content.length > 0 && (
+          <TouchableOpacity
+            onPress={() => copyText(message.content, "full")}
+            hitSlop={10}
+            style={styles.copyIconBtn}
+          >
+            <Ionicons
+              name={copiedId === "full" ? "checkmark" : "copy-outline"}
+              size={15}
+              color={
+                copiedId === "full"
+                  ? ClaudeTheme.colors.accentTerracotta
+                  : ClaudeTheme.colors.textMuted
+              }
+            />
+          </TouchableOpacity>
         )}
+      </View>
 
+      <View style={styles.assistantBody}>
         {segments.map((seg, idx) =>
           seg.type === "code" ? (
             <View key={idx} style={styles.codeBlock}>
@@ -121,13 +141,18 @@ export function MessageBubble({ message, isStreaming }: Props) {
                 <TouchableOpacity
                   onPress={() => copyText(seg.content, `code-${idx}`)}
                   style={styles.codeCopyBtn}
+                  hitSlop={6}
                 >
                   <Ionicons
                     name={
                       copiedId === `code-${idx}` ? "checkmark" : "copy-outline"
                     }
                     size={13}
-                    color="#d1d5db"
+                    color={
+                      copiedId === `code-${idx}`
+                        ? ClaudeTheme.colors.accentTerracotta
+                        : ClaudeTheme.colors.textSecondary
+                    }
                   />
                   <Text style={styles.codeCopyText}>
                     {copiedId === `code-${idx}` ? "Copied" : "Copy"}
@@ -139,112 +164,114 @@ export function MessageBubble({ message, isStreaming }: Props) {
               </Text>
             </View>
           ) : (
-            <Text
-              key={idx}
-              style={[styles.bodyText, isUser && styles.bodyTextUser]}
-              selectable
-            >
+            <Text key={idx} style={styles.assistantText} selectable>
               {seg.content}
               {isStreaming && idx === segments.length - 1 ? " ▍" : ""}
             </Text>
           )
         )}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    marginVertical: 6,
-    paddingHorizontal: 12,
+  userRow: {
+    marginVertical: 8,
+    paddingHorizontal: 16,
     flexDirection: "row",
-  },
-  rowUser: {
     justifyContent: "flex-end",
   },
-  rowAssistant: {
-    justifyContent: "flex-start",
-  },
-  bubble: {
-    maxWidth: "88%",
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  bubbleUser: {
-    backgroundColor: "#2563eb",
-    borderBottomRightRadius: 4,
-  },
-  bubbleAssistant: {
-    backgroundColor: "#1e222b",
-    borderBottomLeftRadius: 4,
+  userBubble: {
+    maxWidth: "84%",
+    backgroundColor: ClaudeTheme.colors.bgUserBubble,
+    borderRadius: 20,
+    borderBottomRightRadius: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
     borderWidth: 1,
-    borderColor: "#2d3340",
+    borderColor: ClaudeTheme.colors.borderSubtle,
   },
-  headerRow: {
+  userText: {
+    color: ClaudeTheme.colors.textPrimary,
+    fontSize: 15.5,
+    lineHeight: 22,
+  },
+  assistantRow: {
+    marginVertical: 10,
+    paddingHorizontal: 18,
+  },
+  assistantHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 4,
-    gap: 12,
+    marginBottom: 6,
   },
-  roleLabel: {
-    fontSize: 11,
+  assistantBrand: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+  },
+  assistantLabel: {
+    color: ClaudeTheme.colors.textSecondary,
+    fontSize: 12.5,
     fontWeight: "600",
-    color: "#9ca3af",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
+    letterSpacing: 0.2,
   },
-  bodyText: {
-    color: "#f3f4f6",
-    fontSize: 15,
-    lineHeight: 22,
+  copyIconBtn: {
+    padding: 2,
   },
-  bodyTextUser: {
-    color: "#ffffff",
+  assistantBody: {
+    paddingLeft: 2,
+  },
+  assistantText: {
+    color: ClaudeTheme.colors.textPrimary,
+    fontSize: 16,
+    lineHeight: 24,
   },
   attachmentsWrap: {
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 6,
-    marginBottom: 6,
+    marginBottom: 8,
   },
   attChip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    backgroundColor: "rgba(15, 23, 42, 0.55)",
-    paddingHorizontal: 8,
+    gap: 5,
+    backgroundColor: ClaudeTheme.colors.bgElevated,
+    paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 8,
-    maxWidth: 200,
+    borderWidth: 1,
+    borderColor: ClaudeTheme.colors.borderSubtle,
+    maxWidth: 210,
   },
   attText: {
-    color: "#e5e7eb",
+    color: ClaudeTheme.colors.textSecondary,
     fontSize: 12,
   },
   codeBlock: {
-    marginVertical: 6,
-    backgroundColor: "#0d1117",
-    borderRadius: 10,
+    marginVertical: 8,
+    backgroundColor: ClaudeTheme.colors.bgCode,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#30363d",
+    borderColor: ClaudeTheme.colors.borderSubtle,
     overflow: "hidden",
   },
   codeHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    backgroundColor: "#161b22",
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    backgroundColor: ClaudeTheme.colors.bgCodeHeader,
     borderBottomWidth: 1,
-    borderBottomColor: "#30363d",
+    borderBottomColor: ClaudeTheme.colors.borderSubtle,
   },
   codeLang: {
-    color: "#8b949e",
-    fontSize: 11,
+    color: ClaudeTheme.colors.textMuted,
+    fontSize: 11.5,
     fontWeight: "600",
     textTransform: "lowercase",
   },
@@ -254,14 +281,14 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   codeCopyText: {
-    color: "#d1d5db",
-    fontSize: 11,
+    color: ClaudeTheme.colors.textSecondary,
+    fontSize: 11.5,
   },
   codeText: {
-    color: "#e6edf3",
+    color: ClaudeTheme.colors.textPrimary,
     fontSize: 13,
     lineHeight: 19,
-    padding: 10,
-    fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+    padding: 12,
+    fontFamily: ClaudeTheme.fonts.mono,
   },
 });
