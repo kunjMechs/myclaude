@@ -3,6 +3,7 @@ import express, { type NextFunction, type Request, type Response } from "express
 import multer from "multer";
 import path from "node:path";
 import { v4 as uuidv4, validate as isUuid } from "uuid";
+import { signAuthToken, verifyAuthToken, verifyPassword } from "./auth.js";
 import { runClaude } from "./claudeRunner.js";
 import { config, ensureDirectories } from "./config.js";
 import { initDatabase } from "./db.js";
@@ -11,6 +12,7 @@ import {
   addMessage,
   createConversation,
   deleteConversation,
+  findUserByEmail,
   getAttachmentsByIds,
   getConversation,
   listConversations,
@@ -39,17 +41,34 @@ const upload = multer({
   limits: { fileSize: 25 * 1024 * 1024 },
 });
 
-function requireAuth(req: Request, res: Response, next: NextFunction): void {
+interface AuthedRequest extends Request {
+  user?: { id: string; email: string; role: string };
+}
+
+function requireAuth(req: AuthedRequest, res: Response, next: NextFunction): void {
   if (!config.apiSecret) {
     res.status(500).json({ error: "Server API_SECRET is not configured" });
     return;
   }
   const authHeader = req.headers.authorization ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
-  if (!token || token !== config.apiSecret) {
+  if (!token) {
     res.status(401).json({ error: "Unauthorized" });
     return;
   }
+
+  if (token === config.apiSecret) {
+    next();
+    return;
+  }
+
+  const payload = verifyAuthToken(token);
+  if (!payload) {
+    res.status(401).json({ error: "Invalid or expired session token" });
+    return;
+  }
+
+  req.user = { id: payload.sub, email: payload.email, role: payload.role };
   next();
 }
 
@@ -61,7 +80,46 @@ app.get("/health", (_req, res) => {
   });
 });
 
+app.post("/api/auth/login", async (req, res) => {
+  const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+
+  if (!email || !password) {
+    res.status(400).json({ error: "Email and password are required" });
+    return;
+  }
+
+  try {
+    const user = await findUserByEmail(email);
+    if (!user || !user.isActive || !verifyPassword(password, user.passwordHash)) {
+      res.status(401).json({ error: "Invalid email or password" });
+      return;
+    }
+
+    const token = signAuthToken({
+      id: user.id,
+      email: user.email,
+      role: user.role,
+    });
+
+    res.json({
+      token,
+      user: {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ error: err instanceof Error ? err.message : "Login failed" });
+  }
+});
+
 app.use("/api", requireAuth);
+
+app.get("/api/auth/me", (req: AuthedRequest, res) => {
+  res.json({ user: req.user ?? null });
+});
 
 app.get("/api/conversations", async (_req, res) => {
   try {

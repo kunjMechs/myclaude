@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { checkHealth, listConversations } from "../api";
+import { checkHealth } from "../api";
 import type { ServerConfig } from "../types";
 
 interface Props {
@@ -22,7 +22,6 @@ interface Props {
 
 export function SettingsModal({ visible, config, onClose, onSave }: Props) {
   const [serverUrl, setServerUrl] = useState(config.serverUrl);
-  const [apiSecret, setApiSecret] = useState(config.apiSecret);
   const [testing, setTesting] = useState(false);
   const [status, setStatus] = useState<{
     ok: boolean;
@@ -32,7 +31,6 @@ export function SettingsModal({ visible, config, onClose, onSave }: Props) {
   useEffect(() => {
     if (visible) {
       setServerUrl(config.serverUrl);
-      setApiSecret(config.apiSecret);
       setStatus(null);
     }
   }, [visible, config]);
@@ -43,15 +41,14 @@ export function SettingsModal({ visible, config, onClose, onSave }: Props) {
     try {
       const candidate: ServerConfig = {
         serverUrl: serverUrl.trim().replace(/\/+$/, ""),
-        apiSecret: apiSecret.trim(),
+        apiSecret: config.apiSecret,
       };
       const health = await checkHealth(candidate);
-      await listConversations(candidate);
       setStatus({
         ok: true,
         message: health.hasOAuthToken
-          ? "Connected! Server & Claude OAuth token are ready."
-          : "Connected! Note: CLAUDE_CODE_OAUTH_TOKEN is not set in server .env yet.",
+          ? "Server reachable! Claude OAuth token is configured."
+          : "Server reachable! Note: CLAUDE_CODE_OAUTH_TOKEN is not set in server .env.",
       });
     } catch (err) {
       setStatus({
@@ -66,7 +63,7 @@ export function SettingsModal({ visible, config, onClose, onSave }: Props) {
   const handleSave = async () => {
     await onSave({
       serverUrl: serverUrl.trim().replace(/\/+$/, ""),
-      apiSecret: apiSecret.trim(),
+      apiSecret: config.apiSecret,
     });
     onClose();
   };
@@ -90,18 +87,6 @@ export function SettingsModal({ visible, config, onClose, onSave }: Props) {
             autoCapitalize="none"
             autoCorrect={false}
             placeholder="https://137-23-38-12.sslip.io:6060/myclaude"
-            placeholderTextColor="#6b7280"
-          />
-
-          <Text style={styles.label}>API Secret (Bearer Token)</Text>
-          <TextInput
-            style={styles.input}
-            value={apiSecret}
-            onChangeText={setApiSecret}
-            autoCapitalize="none"
-            autoCorrect={false}
-            secureTextEntry
-            placeholder="Paste API_SECRET from server .env"
             placeholderTextColor="#6b7280"
           />
 

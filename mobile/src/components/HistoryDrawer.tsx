@@ -9,28 +9,32 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { ConversationSummary } from "../types";
+import type { AuthUser, ConversationSummary } from "../types";
 
 interface Props {
   visible: boolean;
   conversations: ConversationSummary[];
   activeId?: string;
+  user: AuthUser | null;
   onClose: () => void;
   onSelect: (id: string) => void;
   onNewChat: () => void;
   onDelete: (id: string) => void;
   onOpenSettings: () => void;
+  onLogout: () => void;
 }
 
 export function HistoryDrawer({
   visible,
   conversations,
   activeId,
+  user,
   onClose,
   onSelect,
   onNewChat,
   onDelete,
   onOpenSettings,
+  onLogout,
 }: Props) {
   return (
     <Modal
@@ -98,16 +102,33 @@ export function HistoryDrawer({
             }}
           />
 
-          <TouchableOpacity
-            style={styles.settingsBtn}
-            onPress={() => {
-              onClose();
-              onOpenSettings();
-            }}
-          >
-            <Ionicons name="settings-outline" size={20} color="#d1d5db" />
-            <Text style={styles.settingsText}>Server Settings</Text>
-          </TouchableOpacity>
+          <View style={styles.footer}>
+            {user && (
+              <Text style={styles.userEmail} numberOfLines={1}>
+                {user.email} ({user.role})
+              </Text>
+            )}
+            <TouchableOpacity
+              style={styles.settingsBtn}
+              onPress={() => {
+                onClose();
+                onOpenSettings();
+              }}
+            >
+              <Ionicons name="settings-outline" size={20} color="#d1d5db" />
+              <Text style={styles.settingsText}>Server Settings</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.logoutBtn}
+              onPress={() => {
+                onClose();
+                onLogout();
+              }}
+            >
+              <Ionicons name="log-out-outline" size={20} color="#fca5a5" />
+              <Text style={styles.logoutText}>Sign Out</Text>
+            </TouchableOpacity>
+          </View>
         </SafeAreaView>
         <TouchableOpacity style={styles.outside} onPress={onClose} />
       </View>
@@ -197,16 +218,36 @@ const styles = StyleSheet.create({
   deleteBtn: {
     padding: 4,
   },
+  footer: {
+    borderTopWidth: 1,
+    borderTopColor: "#262b36",
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+  userEmail: {
+    color: "#9ca3af",
+    fontSize: 12,
+    marginBottom: 6,
+  },
   settingsBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    paddingVertical: 14,
-    borderTopWidth: 1,
-    borderTopColor: "#262b36",
+    paddingVertical: 10,
   },
   settingsText: {
     color: "#d1d5db",
+    fontSize: 15,
+    fontWeight: "500",
+  },
+  logoutBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+  },
+  logoutText: {
+    color: "#fca5a5",
     fontSize: 15,
     fontWeight: "500",
   },

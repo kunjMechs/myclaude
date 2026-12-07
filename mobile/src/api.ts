@@ -3,6 +3,7 @@ import type {
   Conversation,
   ConversationSummary,
   HealthResponse,
+  LoginResponse,
   Message,
   ServerConfig,
 } from "./types";
@@ -46,6 +47,26 @@ export async function checkHealth(config: ServerConfig): Promise<HealthResponse>
     throw new Error(`Health check failed (HTTP ${res.status})`);
   }
   return data as HealthResponse;
+}
+
+export async function loginWithEmail(
+  serverUrl: string,
+  email: string,
+  password: string
+): Promise<LoginResponse> {
+  const cleanUrl = serverUrl.trim().replace(/\/+$/, "");
+  const res = await fetch(`${cleanUrl}/api/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: email.trim(), password }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(
+      typeof data?.error === "string" ? data.error : `Login failed (${res.status})`
+    );
+  }
+  return data as LoginResponse;
 }
 
 export async function listConversations(

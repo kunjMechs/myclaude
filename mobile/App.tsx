@@ -32,14 +32,18 @@ import {
   uploadAttachment,
 } from "./src/api";
 import { HistoryDrawer } from "./src/components/HistoryDrawer";
+import { LoginScreen } from "./src/components/LoginScreen";
 import { MessageBubble } from "./src/components/MessageBubble";
 import { SettingsModal } from "./src/components/SettingsModal";
 import {
+  clearAuthSession,
   DEFAULT_SERVER_URL,
-  loadServerConfig,
-  saveServerConfig,
+  loadSession,
+  saveAuthSession,
+  saveServerUrl,
 } from "./src/storage";
 import type {
+  AuthUser,
   ConversationSummary,
   Message,
   PendingAttachment,
@@ -51,6 +55,7 @@ function ChatScreen() {
     serverUrl: DEFAULT_SERVER_URL,
     apiSecret: "",
   });
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [configLoaded, setConfigLoaded] = useState(false);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activeConvId, setActiveConvId] = useState<string | undefined>();
@@ -85,22 +90,48 @@ function ChatScreen() {
   }, []);
 
   useEffect(() => {
-    loadServerConfig().then((cfg) => {
+    loadSession().then((session) => {
+      const cfg = { serverUrl: session.serverUrl, apiSecret: session.token };
       setConfig(cfg);
+      setUser(session.user);
       setConfigLoaded(true);
-      if (!cfg.apiSecret) {
-        setSettingsOpen(true);
-      } else {
+      if (session.token) {
         refreshConversations(cfg);
       }
     });
   }, [refreshConversations]);
 
+  const handleLoginSuccess = async (token: string, loggedInUser: AuthUser) => {
+    await saveAuthSession(config.serverUrl, token, loggedInUser);
+    const nextCfg = { serverUrl: config.serverUrl, apiSecret: token };
+    setConfig(nextCfg);
+    setUser(loggedInUser);
+    setErrorBanner(null);
+    await refreshConversations(nextCfg);
+  };
+
+  const handleLogout = async () => {
+    abortRef.current?.();
+    await clearAuthSession();
+    setIsStreaming(false);
+    setStreamingMsgId(null);
+    setActiveConvId(undefined);
+    setActiveTitle("myClaude");
+    setMessages([]);
+    setConversations([]);
+    setPendingAttachments([]);
+    setErrorBanner(null);
+    setUser(null);
+    setConfig((prev) => ({ ...prev, apiSecret: "" }));
+  };
+
   const handleSaveConfig = async (newCfg: ServerConfig) => {
-    await saveServerConfig(newCfg);
+    await saveServerUrl(newCfg.serverUrl);
     setConfig(newCfg);
     setErrorBanner(null);
-    await refreshConversations(newCfg);
+    if (newCfg.apiSecret) {
+      await refreshConversations(newCfg);
+    }
   };
 
   const handleSelectConversation = async (id: string) => {
@@ -372,6 +403,25 @@ function ChatScreen() {
     );
   }
 
+  if (!config.apiSecret) {
+    return (
+      <>
+        <StatusBar style="light" />
+        <LoginScreen
+          serverUrl={config.serverUrl}
+          onSuccess={handleLoginSuccess}
+          onOpenSettings={() => setSettingsOpen(true)}
+        />
+        <SettingsModal
+          visible={settingsOpen}
+          config={config}
+          onClose={() => setSettingsOpen(false)}
+          onSave={handleSaveConfig}
+        />
+      </>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <StatusBar style="light" />
@@ -545,11 +595,13 @@ function ChatScreen() {
         visible={drawerOpen}
         conversations={conversations}
         activeId={activeConvId}
+        user={user}
         onClose={() => setDrawerOpen(false)}
         onSelect={handleSelectConversation}
         onNewChat={handleNewChat}
         onDelete={handleDeleteConversation}
         onOpenSettings={() => setSettingsOpen(true)}
+        onLogout={handleLogout}
       />
 
       <SettingsModal
