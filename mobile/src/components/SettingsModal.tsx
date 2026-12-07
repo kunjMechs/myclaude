@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { checkHealth } from "../api";
+import { ClaudeTheme } from "../theme";
 import type { ServerConfig } from "../types";
 
 interface Props {
@@ -125,7 +126,7 @@ export function SettingsModal({ visible, config, onClose, onSave }: Props) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#0f1117",
+    backgroundColor: ClaudeTheme.colors.bgCanvas,
     paddingHorizontal: 18,
   },
   header: {
@@ -135,25 +136,26 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
   },
   title: {
-    color: "#f9fafb",
-    fontSize: 20,
-    fontWeight: "700",
+    color: ClaudeTheme.colors.textPrimary,
+    fontSize: 21,
+    fontWeight: "600",
+    fontFamily: ClaudeTheme.fonts.serif,
   },
   form: {
     marginTop: 12,
     gap: 12,
   },
   label: {
-    color: "#d1d5db",
+    color: ClaudeTheme.colors.textSecondary,
     fontSize: 13,
     fontWeight: "600",
   },
   input: {
-    backgroundColor: "#1b1f2a",
-    color: "#f9fafb",
+    backgroundColor: ClaudeTheme.colors.bgElevated,
+    color: ClaudeTheme.colors.textPrimary,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#2d3340",
+    borderColor: ClaudeTheme.colors.borderStrong,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 14,
@@ -164,33 +166,33 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   statusOk: {
-    backgroundColor: "rgba(16, 185, 129, 0.12)",
-    borderColor: "#10b981",
+    backgroundColor: ClaudeTheme.colors.successBg,
+    borderColor: ClaudeTheme.colors.success,
   },
   statusErr: {
-    backgroundColor: "rgba(239, 68, 68, 0.12)",
-    borderColor: "#ef4444",
+    backgroundColor: ClaudeTheme.colors.dangerBg,
+    borderColor: ClaudeTheme.colors.danger,
   },
   statusText: {
-    color: "#f3f4f6",
+    color: ClaudeTheme.colors.textPrimary,
     fontSize: 13,
   },
   testBtn: {
-    backgroundColor: "#1f2937",
+    backgroundColor: ClaudeTheme.colors.bgSurface,
     paddingVertical: 13,
     borderRadius: 12,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#374151",
+    borderColor: ClaudeTheme.colors.borderStrong,
     marginTop: 6,
   },
   testBtnText: {
-    color: "#e5e7eb",
+    color: ClaudeTheme.colors.textPrimary,
     fontSize: 15,
     fontWeight: "600",
   },
   saveBtn: {
-    backgroundColor: "#2563eb",
+    backgroundColor: ClaudeTheme.colors.accentTerracotta,
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: "center",

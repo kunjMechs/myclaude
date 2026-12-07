@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ClaudeTheme } from "../theme";
 import type { AuthUser, ConversationSummary } from "../types";
 
 interface Props {
@@ -140,14 +141,14 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     flexDirection: "row",
-    backgroundColor: "rgba(0,0,0,0.6)",
+    backgroundColor: "rgba(0,0,0,0.62)",
   },
   drawer: {
     width: "82%",
     maxWidth: 340,
-    backgroundColor: "#14171f",
+    backgroundColor: ClaudeTheme.colors.bgElevated,
     borderRightWidth: 1,
-    borderRightColor: "#262b36",
+    borderRightColor: ClaudeTheme.colors.borderSubtle,
     paddingHorizontal: 16,
   },
   outside: {
@@ -160,18 +161,19 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   title: {
-    color: "#f9fafb",
-    fontSize: 20,
-    fontWeight: "700",
+    color: ClaudeTheme.colors.textPrimary,
+    fontSize: 21,
+    fontWeight: "600",
+    fontFamily: ClaudeTheme.fonts.serif,
   },
   newBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: "#2563eb",
+    backgroundColor: ClaudeTheme.colors.accentTerracotta,
     paddingVertical: 12,
-    borderRadius: 12,
+    borderRadius: 14,
     marginBottom: 14,
   },
   newBtnText: {
@@ -183,7 +185,7 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
   },
   emptyText: {
-    color: "#6b7280",
+    color: ClaudeTheme.colors.textMuted,
     textAlign: "center",
     marginTop: 24,
   },
@@ -192,26 +194,26 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 12,
     paddingHorizontal: 12,
-    borderRadius: 10,
+    borderRadius: 12,
     marginBottom: 6,
-    backgroundColor: "#1b1f2a",
+    backgroundColor: ClaudeTheme.colors.bgSurface,
   },
   itemActive: {
     borderWidth: 1,
-    borderColor: "#3b82f6",
-    backgroundColor: "#1e293b",
+    borderColor: ClaudeTheme.colors.accentTerracotta,
+    backgroundColor: "#2B2623",
   },
   itemBody: {
     flex: 1,
     marginRight: 8,
   },
   itemTitle: {
-    color: "#f3f4f6",
+    color: ClaudeTheme.colors.textPrimary,
     fontSize: 14,
     fontWeight: "600",
   },
   itemPreview: {
-    color: "#9ca3af",
+    color: ClaudeTheme.colors.textMuted,
     fontSize: 12,
     marginTop: 2,
   },
@@ -220,12 +222,12 @@ const styles = StyleSheet.create({
   },
   footer: {
     borderTopWidth: 1,
-    borderTopColor: "#262b36",
+    borderTopColor: ClaudeTheme.colors.borderSubtle,
     paddingTop: 10,
     paddingBottom: 6,
   },
   userEmail: {
-    color: "#9ca3af",
+    color: ClaudeTheme.colors.textMuted,
     fontSize: 12,
     marginBottom: 6,
   },
@@ -236,7 +238,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   settingsText: {
-    color: "#d1d5db",
+    color: ClaudeTheme.colors.textSecondary,
     fontSize: 15,
     fontWeight: "500",
   },

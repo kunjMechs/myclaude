@@ -7,6 +7,7 @@ import {
   useAudioRecorderState,
 } from "expo-audio";
 import * as DocumentPicker from "expo-document-picker";
+import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -31,6 +32,7 @@ import {
   streamMessage,
   uploadAttachment,
 } from "./src/api";
+import { ClaudeSpark } from "./src/components/ClaudeSpark";
 import { HistoryDrawer } from "./src/components/HistoryDrawer";
 import { LoginScreen } from "./src/components/LoginScreen";
 import { MessageBubble } from "./src/components/MessageBubble";
@@ -42,6 +44,7 @@ import {
   saveAuthSession,
   saveServerUrl,
 } from "./src/storage";
+import { ClaudeTheme } from "./src/theme";
 import type {
   AuthUser,
   ConversationSummary,
@@ -321,6 +324,7 @@ function ChatScreen() {
     setErrorBanner(null);
     setInputText("");
     setPendingAttachments([]);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
     let convId = activeConvId;
     try {
@@ -486,10 +490,10 @@ function ChatScreen() {
           }
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <Ionicons name="sparkles" size={40} color="#3b82f6" />
-              <Text style={styles.emptyTitle}>myClaude</Text>
+              <ClaudeSpark size={42} />
+              <Text style={styles.emptyTitle}>How can I help you today?</Text>
               <Text style={styles.emptySubtitle}>
-                Connected to your Oracle server & PostgreSQL history.
+                Connected to Claude Code on your Oracle workspace.
               </Text>
             </View>
           }
@@ -626,25 +630,25 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   loadingWrap: {
     flex: 1,
-    backgroundColor: "#0f1117",
+    backgroundColor: ClaudeTheme.colors.bgCanvas,
     justifyContent: "center",
     alignItems: "center",
   },
   container: {
     flex: 1,
-    backgroundColor: "#0f1117",
+    backgroundColor: ClaudeTheme.colors.bgCanvas,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
     borderBottomWidth: 1,
-    borderBottomColor: "#1f2430",
+    borderBottomColor: ClaudeTheme.colors.borderSubtle,
   },
   headerTitle: {
     flex: 1,
-    color: "#f9fafb",
+    color: ClaudeTheme.colors.textPrimary,
     fontSize: 16,
     fontWeight: "600",
     marginHorizontal: 10,
@@ -661,9 +665,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "rgba(185, 28, 28, 0.25)",
+    backgroundColor: ClaudeTheme.colors.dangerBg,
     borderBottomWidth: 1,
-    borderBottomColor: "#991b1b",
+    borderBottomColor: ClaudeTheme.colors.danger,
     paddingHorizontal: 14,
     paddingVertical: 8,
     gap: 10,
@@ -674,7 +678,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   listContent: {
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
   emptyList: {
     flex: 1,
@@ -684,15 +688,17 @@ const styles = StyleSheet.create({
   },
   emptyState: {
     alignItems: "center",
-    gap: 10,
+    gap: 12,
   },
   emptyTitle: {
-    color: "#f9fafb",
-    fontSize: 24,
-    fontWeight: "700",
+    color: ClaudeTheme.colors.textPrimary,
+    fontSize: 25,
+    fontWeight: "500",
+    fontFamily: ClaudeTheme.fonts.serif,
+    textAlign: "center",
   },
   emptySubtitle: {
-    color: "#9ca3af",
+    color: ClaudeTheme.colors.textMuted,
     fontSize: 14,
     textAlign: "center",
     lineHeight: 20,
@@ -701,72 +707,71 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 6,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 6,
-    borderTopWidth: 1,
-    borderTopColor: "#1f2430",
-    backgroundColor: "#14171f",
   },
   pendingChip: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: "#1e293b",
+    backgroundColor: ClaudeTheme.colors.bgSurface,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 10,
+    borderWidth: 1,
+    borderColor: ClaudeTheme.colors.borderSubtle,
     maxWidth: 200,
   },
   pendingName: {
-    color: "#e5e7eb",
+    color: ClaudeTheme.colors.textSecondary,
     fontSize: 12,
     maxWidth: 130,
   },
   composer: {
     flexDirection: "row",
     alignItems: "flex-end",
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderTopColor: "#1f2430",
-    backgroundColor: "#14171f",
+    marginHorizontal: 12,
+    marginBottom: 8,
+    marginTop: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 26,
+    borderWidth: 1,
+    borderColor: ClaudeTheme.colors.borderStrong,
+    backgroundColor: ClaudeTheme.colors.bgElevated,
     gap: 6,
   },
   composerIconBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#1f2430",
+    backgroundColor: ClaudeTheme.colors.bgSurface,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 2,
+    marginBottom: 1,
   },
   recordingBtn: {
-    backgroundColor: "#dc2626",
+    backgroundColor: ClaudeTheme.colors.danger,
   },
   input: {
     flex: 1,
     minHeight: 38,
     maxHeight: 120,
-    backgroundColor: "#1b1f2a",
-    color: "#f9fafb",
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    fontSize: 15,
-    borderWidth: 1,
-    borderColor: "#2d3340",
+    color: ClaudeTheme.colors.textPrimary,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    fontSize: 15.5,
   },
   sendBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#2563eb",
+    backgroundColor: ClaudeTheme.colors.accentTerracotta,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 2,
+    marginBottom: 1,
   },
   stopBtn: {
-    backgroundColor: "#dc2626",
+    backgroundColor: ClaudeTheme.colors.danger,
   },
 });
