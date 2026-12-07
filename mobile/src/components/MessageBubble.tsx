@@ -110,8 +110,13 @@ export function MessageBubble({ message, isStreaming }: Props) {
     >
       <View style={styles.assistantHeader}>
         <View style={styles.assistantBrand}>
-          <AssistantOrb size={18} streaming={Boolean(isStreaming)} />
+          <AssistantOrb size={20} streaming={Boolean(isStreaming)} />
           <Text style={styles.assistantLabel}>Claude</Text>
+          {isStreaming && (
+            <Text style={styles.statusText}>
+              {message.content.length === 0 ? "Thinking…" : "Writing…"}
+            </Text>
+          )}
         </View>
         {!isStreaming && message.content.length > 0 && (
           <TouchableOpacity
@@ -133,10 +138,7 @@ export function MessageBubble({ message, isStreaming }: Props) {
       </View>
 
       <View style={styles.assistantBody}>
-        {isStreaming && message.content.length === 0 && (
-          <Text style={styles.thinkingText}>Thinking…</Text>
-        )}
-        {segments.map((seg, idx) =>
+        {message.content.length > 0 && segments.map((seg, idx) =>
           seg.type === "code" ? (
             <View key={idx} style={styles.codeBlock}>
               <View style={styles.codeHeader}>
@@ -221,9 +223,10 @@ const styles = StyleSheet.create({
   copyIconBtn: {
     padding: 2,
   },
-  thinkingText: {
+  // Live status beside the name; the header orb is the only activity indicator.
+  statusText: {
     color: ClaudeTheme.colors.textMuted,
-    fontSize: 15,
+    fontSize: 13,
   },
   assistantBody: {
     paddingLeft: 2,

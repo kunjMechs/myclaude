@@ -36,6 +36,7 @@ import {
   uploadAttachment,
 } from "./src/api";
 import { AssistantOrb } from "./src/components/AssistantOrb";
+import { AttachSheet, type AttachKind } from "./src/components/AttachSheet";
 import { HistoryDrawer } from "./src/components/HistoryDrawer";
 import { LoginScreen } from "./src/components/LoginScreen";
 import { MessageBubble } from "./src/components/MessageBubble";
@@ -83,6 +84,7 @@ function ChatScreen() {
   const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [attachOpen, setAttachOpen] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [updateInfo, setUpdateInfo] = useState<{
     currentBuild: number;
@@ -313,12 +315,16 @@ function ChatScreen() {
       setSettingsOpen(true);
       return;
     }
-    Alert.alert("Attach to message", undefined, [
-      { text: "Photo Library", onPress: () => pickImage(false) },
-      { text: "Take Photo", onPress: () => pickImage(true) },
-      { text: "Document / File", onPress: pickDocument },
-      { text: "Cancel", style: "cancel" },
-    ]);
+    setAttachOpen(true);
+  };
+
+  const handleAttachPick = (kind: AttachKind) => {
+    setAttachOpen(false);
+    // shortcut: fixed delay lets the sheet's Modal close before the system picker opens (iOS refuses stacked presentations); switch to Modal onDismiss if pickers ever fail to open.
+    setTimeout(() => {
+      if (kind === "file") pickDocument();
+      else pickImage(kind === "camera");
+    }, 300);
   };
 
   const toggleVoiceRecording = async () => {
@@ -714,6 +720,12 @@ function ChatScreen() {
         config={config}
         onClose={() => setSettingsOpen(false)}
         onSave={handleSaveConfig}
+      />
+
+      <AttachSheet
+        visible={attachOpen}
+        onClose={() => setAttachOpen(false)}
+        onPick={handleAttachPick}
       />
 
       {updateInfo && (
