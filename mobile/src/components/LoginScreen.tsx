@@ -1,10 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   TextInput,
@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { loginWithEmail } from "../api";
+import { errorHaptic, successHaptic, tapHaptic } from "../haptics";
 import { ClaudeTheme } from "../theme";
 import { AssistantOrb } from "./AssistantOrb";
 import type { AuthUser } from "../types";
@@ -29,6 +30,15 @@ export function LoginScreen({ serverUrl, onSuccess, onOpenSettings }: Props) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Hidden maintenance entry: tap the orb 5 times to open server settings.
+  const orbTaps = useRef(0);
+  const onOrbTap = () => {
+    orbTaps.current += 1;
+    if (orbTaps.current >= 5) {
+      orbTaps.current = 0;
+      onOpenSettings();
+    }
+  };
 
   const handleLogin = async () => {
     const trimmedEmail = email.trim();
@@ -39,13 +49,13 @@ export function LoginScreen({ serverUrl, onSuccess, onOpenSettings }: Props) {
 
     setLoading(true);
     setError(null);
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    tapHaptic();
     try {
       const res = await loginWithEmail(serverUrl, trimmedEmail, password);
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      successHaptic();
       await onSuccess(res.token, res.user);
     } catch (err) {
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      errorHaptic();
       setError(err instanceof Error ? err.message : "Sign in failed");
     } finally {
       setLoading(false);
@@ -54,18 +64,15 @@ export function LoginScreen({ serverUrl, onSuccess, onOpenSettings }: Props) {
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={onOpenSettings} hitSlop={10} style={styles.gearBtn}>
-          <Ionicons name="settings-outline" size={20} color={ClaudeTheme.colors.textPrimary} />
-        </TouchableOpacity>
-      </View>
 
       <KeyboardAvoidingView
         style={styles.body}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <View style={styles.brand}>
-          <AssistantOrb size={96} streaming={loading} />
+          <Pressable onPress={onOrbTap} accessible={false}>
+            <AssistantOrb size={96} streaming={loading} />
+          </Pressable>
           <Text style={styles.title}>myClaude</Text>
           <Text style={styles.subtitle}>Sign in to your Oracle AI workspace</Text>
         </View>
@@ -141,20 +148,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: ClaudeTheme.colors.bgCanvas,
-  },
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    paddingHorizontal: 16,
-    paddingTop: 8,
-  },
-  gearBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: ClaudeTheme.colors.bgSurface,
-    justifyContent: "center",
-    alignItems: "center",
   },
   body: {
     flex: 1,

@@ -1,5 +1,7 @@
 import type {
   Attachment,
+  AuthUser,
+  UserPreferences,
   Conversation,
   ConversationSummary,
   HealthResponse,
@@ -276,4 +278,76 @@ export function streamMessage(
       xhr.abort();
     }
   };
+}
+
+export async function getMe(config: ServerConfig): Promise<AuthUser | null> {
+  const data = await requestJson<{ user: AuthUser | null }>(config, "/api/auth/me");
+  return data.user;
+}
+
+export async function updateProfile(
+  config: ServerConfig,
+  patch: { username?: string; displayName?: string; preferences?: UserPreferences }
+): Promise<AuthUser> {
+  const data = await requestJson<{ user: AuthUser }>(config, "/api/me", {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+  return data.user;
+}
+
+export async function uploadAvatar(
+  config: ServerConfig,
+  file: { uri: string; mimeType: string }
+): Promise<AuthUser> {
+  const form = new FormData();
+  form.append("avatar", {
+    uri: file.uri,
+    name: `avatar.${file.mimeType.split("/")[1] ?? "jpg"}`,
+    type: file.mimeType,
+  } as unknown as Blob);
+  const res = await fetch(`${baseUrl(config)}/api/me/avatar`, {
+    method: "POST",
+    headers: authHeaders(config),
+    body: form,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(
+      typeof data?.error === "string" ? data.error : `Upload failed (${res.status})`
+    );
+  }
+  return data.user as AuthUser;
+}
+
+export async function removeAvatar(config: ServerConfig): Promise<AuthUser> {
+  const data = await requestJson<{ user: AuthUser }>(config, "/api/me/avatar", {
+    method: "DELETE",
+  });
+  return data.user;
+}
+
+export async function changePassword(
+  config: ServerConfig,
+  currentPassword: string,
+  newPassword: string
+): Promise<void> {
+  await requestJson(config, "/api/me/password", {
+    method: "POST",
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+}
+
+export async function deleteAccount(config: ServerConfig, password: string): Promise<void> {
+  await requestJson(config, "/api/me", {
+    method: "DELETE",
+    body: JSON.stringify({ password }),
+  });
+}
+
+export async function clearAllConversations(config: ServerConfig): Promise<number> {
+  const data = await requestJson<{ deleted: number }>(config, "/api/conversations", {
+    method: "DELETE",
+  });
+  return data.deleted;
 }

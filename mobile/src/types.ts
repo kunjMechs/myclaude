@@ -43,10 +43,21 @@ export interface ConversationSummary {
   lastMessagePreview?: string;
 }
 
+export interface UserPreferences {
+  haptics?: boolean;
+}
+
 export interface AuthUser {
   id: string;
   email: string;
   role: string;
+  username?: string | null;
+  displayName?: string | null;
+  /** Server-relative path; needs the bearer token to load. */
+  avatarUrl?: string | null;
+  preferences?: UserPreferences;
+  createdAt?: string;
+  lastLoginAt?: string | null;
 }
 
 export interface LoginResponse {

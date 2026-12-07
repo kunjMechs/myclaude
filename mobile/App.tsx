@@ -8,7 +8,6 @@ import {
   useAudioRecorderState,
 } from "expo-audio";
 import * as DocumentPicker from "expo-document-picker";
-import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -31,6 +30,7 @@ import {
   createConversation,
   deleteConversation,
   getConversation,
+  getMe,
   listConversations,
   streamMessage,
   uploadAttachment,
@@ -41,6 +41,8 @@ import { HistoryDrawer } from "./src/components/HistoryDrawer";
 import { LoginScreen } from "./src/components/LoginScreen";
 import { MessageBubble } from "./src/components/MessageBubble";
 import { SettingsModal } from "./src/components/SettingsModal";
+import { SettingsScreen } from "./src/components/SettingsScreen";
+import { UserAvatar, userDisplayName } from "./src/components/UserAvatar";
 import { UpdateModal } from "./src/components/UpdateModal";
 import {
   clearAuthSession,
@@ -49,6 +51,7 @@ import {
   saveAuthSession,
   saveServerUrl,
 } from "./src/storage";
+import { setHapticsEnabled, tapHaptic } from "./src/haptics";
 import { ClaudeTheme } from "./src/theme";
 import type {
   AuthUser,
@@ -78,6 +81,7 @@ function ChatScreen() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [attachOpen, setAttachOpen] = useState(false);
+  const [settingsScreenOpen, setSettingsScreenOpen] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [updateInfo, setUpdateInfo] = useState<{
     currentBuild: number;
@@ -136,10 +140,23 @@ function ChatScreen() {
       const cfg = { serverUrl: session.serverUrl, apiSecret: session.token };
       setConfig(cfg);
       setUser(session.user);
+      setHapticsEnabled(session.user?.preferences?.haptics !== false);
       setConfigLoaded(true);
       checkForAppUpdate(session.serverUrl);
       if (session.token) {
         refreshConversations(cfg);
+        // Pull the latest profile (photo, name, prefs) changed on another device.
+        getMe(cfg)
+          .then((fresh) => {
+            if (fresh) {
+              setUser(fresh);
+              setHapticsEnabled(fresh.preferences?.haptics !== false);
+              saveAuthSession(cfg.serverUrl, cfg.apiSecret, fresh);
+            }
+          })
+          .catch(() => {
+            // Offline or revoked token: keep the cached profile; API calls surface errors.
+          });
       }
     });
   }, [refreshConversations, checkForAppUpdate]);
@@ -158,8 +175,20 @@ function ChatScreen() {
     const nextCfg = { serverUrl: config.serverUrl, apiSecret: token };
     setConfig(nextCfg);
     setUser(loggedInUser);
+    setHapticsEnabled(loggedInUser.preferences?.haptics !== false);
     setErrorBanner(null);
     await refreshConversations(nextCfg);
+  };
+
+  const handleUserUpdated = (updated: AuthUser) => {
+    setUser(updated);
+    setHapticsEnabled(updated.preferences?.haptics !== false);
+    saveAuthSession(config.serverUrl, config.apiSecret, updated);
+  };
+
+  const handleChatsCleared = () => {
+    handleNewChat();
+    setConversations([]);
   };
 
   const handleLogout = async () => {
@@ -377,7 +406,7 @@ function ChatScreen() {
     setErrorBanner(null);
     setInputText("");
     setPendingAttachments([]);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    tapHaptic();
 
     let convId = activeConvId;
     try {
@@ -522,14 +551,11 @@ function ChatScreen() {
             <Ionicons name="create-outline" size={19} color={ClaudeTheme.colors.textPrimary} />
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={() => setSettingsOpen(true)}
+            onPress={() => setSettingsScreenOpen(true)}
             hitSlop={8}
-            style={styles.avatar}
-            accessibilityLabel="Server settings"
+            accessibilityLabel="Settings"
           >
-            <Text style={styles.avatarText}>
-              {(user?.email?.[0] ?? "?").toUpperCase()}
-            </Text>
+            <UserAvatar user={user} config={config} size={40} />
           </TouchableOpacity>
         </View>
       </View>
@@ -564,7 +590,7 @@ function ChatScreen() {
             <View style={styles.emptyState}>
               <AssistantOrb size={132} />
               <Text style={styles.emptyTitle}>
-                {user ? `${displayName(user.email)},\n` : ""}What do you want to build?
+                {user ? `${userDisplayName(user)},\n` : ""}What do you want to build?
               </Text>
             </View>
           }
@@ -686,12 +712,24 @@ function ChatScreen() {
         conversations={conversations}
         activeId={activeConvId}
         user={user}
+        config={config}
         onClose={() => setDrawerOpen(false)}
         onSelect={handleSelectConversation}
         onNewChat={handleNewChat}
         onDelete={handleDeleteConversation}
-        onOpenSettings={() => setSettingsOpen(true)}
-        onLogout={handleLogout}
+        onOpenSettings={() => setSettingsScreenOpen(true)}
+      />
+
+      <SettingsScreen
+        visible={settingsScreenOpen}
+        user={user}
+        config={config}
+        onClose={() => setSettingsScreenOpen(false)}
+        onUserUpdated={handleUserUpdated}
+        onChatsCleared={handleChatsCleared}
+        onOpenServerSettings={() => setSettingsOpen(true)}
+        onSignOut={handleLogout}
+        onAccountDeleted={handleLogout}
       />
 
       <SettingsModal
@@ -721,12 +759,6 @@ function ChatScreen() {
       )}
     </SafeAreaView>
   );
-}
-
-// "jane.doe38@x.com" -> "Jane"
-function displayName(email: string): string {
-  const first = email.split("@")[0].replace(/\d+/g, "").split(/[._-]/)[0] ?? "";
-  return first ? first[0].toUpperCase() + first.slice(1) : "Hi";
 }
 
 export default function App() {
@@ -787,19 +819,6 @@ const styles = StyleSheet.create({
     backgroundColor: C.bgSurface,
     justifyContent: "center",
     alignItems: "center",
-  },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundImage: `linear-gradient(135deg, ${ClaudeTheme.orb.cyan}, ${ClaudeTheme.orb.violet} 50%, ${ClaudeTheme.orb.pink})`,
-  },
-  avatarText: {
-    color: C.onButtonPrimary,
-    fontSize: 16,
-    fontWeight: "700",
   },
   errorBanner: {
     flexDirection: "row",

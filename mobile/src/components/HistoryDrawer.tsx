@@ -10,19 +10,20 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ClaudeTheme } from "../theme";
-import type { AuthUser, ConversationSummary } from "../types";
+import type { AuthUser, ConversationSummary, ServerConfig } from "../types";
+import { UserAvatar, userDisplayName } from "./UserAvatar";
 
 interface Props {
   visible: boolean;
   conversations: ConversationSummary[];
   activeId?: string;
   user: AuthUser | null;
+  config: ServerConfig;
   onClose: () => void;
   onSelect: (id: string) => void;
   onNewChat: () => void;
   onDelete: (id: string) => void;
   onOpenSettings: () => void;
-  onLogout: () => void;
 }
 
 export function HistoryDrawer({
@@ -30,12 +31,12 @@ export function HistoryDrawer({
   conversations,
   activeId,
   user,
+  config,
   onClose,
   onSelect,
   onNewChat,
   onDelete,
   onOpenSettings,
-  onLogout,
 }: Props) {
   return (
     <Modal
@@ -103,33 +104,25 @@ export function HistoryDrawer({
             }}
           />
 
-          <View style={styles.footer}>
-            {user && (
-              <Text style={styles.userEmail} numberOfLines={1}>
-                {user.email} ({user.role})
+          <TouchableOpacity
+            style={styles.footer}
+            onPress={() => {
+              onClose();
+              onOpenSettings();
+            }}
+            accessibilityLabel="Profile and settings"
+          >
+            <UserAvatar user={user} config={config} size={40} />
+            <View style={styles.footerText}>
+              <Text style={styles.footerName} numberOfLines={1}>
+                {userDisplayName(user)}
               </Text>
-            )}
-            <TouchableOpacity
-              style={styles.settingsBtn}
-              onPress={() => {
-                onClose();
-                onOpenSettings();
-              }}
-            >
-              <Ionicons name="settings-outline" size={20} color={ClaudeTheme.colors.textSecondary} />
-              <Text style={styles.settingsText}>Server Settings</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.logoutBtn}
-              onPress={() => {
-                onClose();
-                onLogout();
-              }}
-            >
-              <Ionicons name="log-out-outline" size={20} color={ClaudeTheme.colors.danger} />
-              <Text style={styles.logoutText}>Sign Out</Text>
-            </TouchableOpacity>
-          </View>
+              <Text style={styles.footerSub} numberOfLines={1}>
+                {user?.username ? `@${user.username}` : user?.email}
+              </Text>
+            </View>
+            <Ionicons name="settings-outline" size={19} color={ClaudeTheme.colors.textSecondary} />
+          </TouchableOpacity>
         </SafeAreaView>
         <TouchableOpacity style={styles.outside} onPress={onClose} />
       </View>
@@ -222,36 +215,25 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   footer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
     borderTopWidth: 1,
     borderTopColor: ClaudeTheme.colors.borderSubtle,
-    paddingTop: 10,
-    paddingBottom: 6,
+    paddingTop: 14,
+    paddingBottom: 10,
   },
-  userEmail: {
+  footerText: {
+    flex: 1,
+  },
+  footerName: {
+    color: ClaudeTheme.colors.textPrimary,
+    fontSize: 15,
+    fontWeight: "500",
+  },
+  footerSub: {
     color: ClaudeTheme.colors.textMuted,
-    fontSize: 12,
-    marginBottom: 6,
-  },
-  settingsBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 10,
-  },
-  settingsText: {
-    color: ClaudeTheme.colors.textSecondary,
-    fontSize: 15,
-    fontWeight: "500",
-  },
-  logoutBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 10,
-  },
-  logoutText: {
-    color: ClaudeTheme.colors.danger,
-    fontSize: 15,
-    fontWeight: "500",
+    fontSize: 12.5,
+    marginTop: 1,
   },
 });

@@ -1,9 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
-import * as Haptics from "expo-haptics";
 import React, { useMemo, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
+import { tapHaptic } from "../haptics";
 import { ClaudeTheme } from "../theme";
 import type { Message } from "../types";
 import { AssistantOrb } from "./AssistantOrb";
@@ -60,7 +60,7 @@ export function MessageBubble({ message, isStreaming }: Props) {
   );
 
   const copyText = async (text: string, key: string) => {
-    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    tapHaptic();
     await Clipboard.setStringAsync(text);
     setCopiedId(key);
     setTimeout(() => setCopiedId((prev) => (prev === key ? null : prev)), 1500);
