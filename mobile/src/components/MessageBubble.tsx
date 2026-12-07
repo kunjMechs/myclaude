@@ -133,6 +133,9 @@ export function MessageBubble({ message, isStreaming }: Props) {
       </View>
 
       <View style={styles.assistantBody}>
+        {isStreaming && message.content.length === 0 && (
+          <Text style={styles.thinkingText}>Thinking…</Text>
+        )}
         {segments.map((seg, idx) =>
           seg.type === "code" ? (
             <View key={idx} style={styles.codeBlock}>
@@ -166,7 +169,6 @@ export function MessageBubble({ message, isStreaming }: Props) {
           ) : (
             <Text key={idx} style={styles.assistantText} selectable>
               {seg.content}
-              {isStreaming && idx === segments.length - 1 ? " ▍" : ""}
             </Text>
           )
         )}
@@ -218,6 +220,10 @@ const styles = StyleSheet.create({
   },
   copyIconBtn: {
     padding: 2,
+  },
+  thinkingText: {
+    color: ClaudeTheme.colors.textMuted,
+    fontSize: 15,
   },
   assistantBody: {
     paddingLeft: 2,

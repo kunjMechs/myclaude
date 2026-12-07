@@ -571,10 +571,10 @@ function ChatScreen() {
                 Claude Code on your Oracle workspace
               </Text>
               <View style={styles.starterRow}>
-                {STARTERS.map((s, i) => (
+                {STARTERS.map((s) => (
                   <TouchableOpacity
                     key={s.label}
-                    style={[styles.starterChip, i === 0 && styles.starterChipActive]}
+                    style={styles.starterChip}
                     onPress={() => setInputText(s.prompt)}
                   >
                     <Text style={styles.starterText}>{s.label}</Text>
@@ -732,9 +732,9 @@ function ChatScreen() {
   );
 }
 
-// "jane.doe@x.com" -> "Jane"
+// "jane.doe38@x.com" -> "Jane"
 function displayName(email: string): string {
-  const first = email.split("@")[0].split(/[._-]/)[0] ?? "";
+  const first = email.split("@")[0].replace(/\d+/g, "").split(/[._-]/)[0] ?? "";
   return first ? first[0].toUpperCase() + first.slice(1) : "Hi";
 }
 
@@ -868,10 +868,6 @@ const styles = StyleSheet.create({
     backgroundColor: C.bgSurface,
     borderWidth: 1,
     borderColor: C.bgSurface,
-  },
-  starterChipActive: {
-    backgroundColor: C.bgElevated,
-    borderColor: C.borderStrong,
   },
   starterText: {
     color: C.textPrimary,
