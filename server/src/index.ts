@@ -1,6 +1,7 @@
 import cors from "cors";
 import express, { type NextFunction, type Request, type Response } from "express";
 import multer from "multer";
+import fs from "node:fs";
 import path from "node:path";
 import { v4 as uuidv4, validate as isUuid } from "uuid";
 import { signAuthToken, verifyAuthToken, verifyPassword } from "./auth.js";
@@ -78,6 +79,17 @@ app.get("/health", (_req, res) => {
     hasOAuthToken: Boolean(config.claudeOAuthToken),
     timestamp: new Date().toISOString(),
   });
+});
+
+app.get("/app/myclaude.apk", (_req, res) => {
+  const apkPath = path.join(config.dataDir, "myclaude.apk");
+  if (!fs.existsSync(apkPath)) {
+    res.status(404).json({ error: "APK not uploaded yet" });
+    return;
+  }
+  res.setHeader("Content-Type", "application/vnd.android.package-archive");
+  res.setHeader("Content-Disposition", 'attachment; filename="myclaude.apk"');
+  res.sendFile(apkPath);
 });
 
 app.post("/api/auth/login", async (req, res) => {
