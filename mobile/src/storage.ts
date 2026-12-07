@@ -4,7 +4,9 @@ import type { ServerConfig } from "./types";
 const KEY_SERVER_URL = "myclaude_server_url";
 const KEY_API_SECRET = "myclaude_api_secret";
 
-export const DEFAULT_SERVER_URL = "https://137-23-38-12.sslip.io:6060/myclaude";
+export const DEFAULT_SERVER_URL =
+  process.env.EXPO_PUBLIC_SERVER_URL ?? "https://137-23-38-12.sslip.io:6060/myclaude";
+export const DEFAULT_API_SECRET = process.env.EXPO_PUBLIC_API_SECRET ?? "";
 
 export async function loadServerConfig(): Promise<ServerConfig> {
   const [serverUrl, apiSecret] = await Promise.all([
@@ -13,7 +15,7 @@ export async function loadServerConfig(): Promise<ServerConfig> {
   ]);
   return {
     serverUrl: (serverUrl ?? DEFAULT_SERVER_URL).replace(/\/+$/, ""),
-    apiSecret: apiSecret ?? "",
+    apiSecret: apiSecret || DEFAULT_API_SECRET,
   };
 }
 
