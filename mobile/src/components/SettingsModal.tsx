@@ -75,7 +75,7 @@ export function SettingsModal({ visible, config, onClose, onSave }: Props) {
         <View style={styles.header}>
           <Text style={styles.title}>Server Settings</Text>
           <TouchableOpacity onPress={onClose} hitSlop={10}>
-            <Ionicons name="close" size={24} color="#e5e7eb" />
+            <Ionicons name="close" size={22} color={ClaudeTheme.colors.textPrimary} />
           </TouchableOpacity>
         </View>
 
@@ -88,7 +88,7 @@ export function SettingsModal({ visible, config, onClose, onSave }: Props) {
             autoCapitalize="none"
             autoCorrect={false}
             placeholder="https://137-23-38-12.sslip.io:6060/myclaude"
-            placeholderTextColor="#6b7280"
+            placeholderTextColor={ClaudeTheme.colors.textMuted}
           />
 
           {status && (
@@ -108,7 +108,7 @@ export function SettingsModal({ visible, config, onClose, onSave }: Props) {
             disabled={testing}
           >
             {testing ? (
-              <ActivityIndicator color="#e5e7eb" />
+              <ActivityIndicator color={ClaudeTheme.colors.textPrimary} />
             ) : (
               <Text style={styles.testBtnText}>Test Connection</Text>
             )}
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     color: ClaudeTheme.colors.textPrimary,
     fontSize: 21,
     fontWeight: "600",
-    fontFamily: ClaudeTheme.fonts.serif,
+    fontFamily: ClaudeTheme.fonts.sans,
   },
   form: {
     marginTop: 12,
@@ -153,16 +153,16 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: ClaudeTheme.colors.bgElevated,
     color: ClaudeTheme.colors.textPrimary,
-    borderRadius: 12,
+    borderRadius: ClaudeTheme.radii.md,
     borderWidth: 1,
-    borderColor: ClaudeTheme.colors.borderStrong,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    borderColor: ClaudeTheme.colors.borderSubtle,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     fontSize: 14,
   },
   statusBox: {
     padding: 12,
-    borderRadius: 10,
+    borderRadius: ClaudeTheme.radii.md,
     borderWidth: 1,
   },
   statusOk: {
@@ -179,8 +179,8 @@ const styles = StyleSheet.create({
   },
   testBtn: {
     backgroundColor: ClaudeTheme.colors.bgSurface,
-    paddingVertical: 13,
-    borderRadius: 12,
+    paddingVertical: 14,
+    borderRadius: ClaudeTheme.radii.pill,
     alignItems: "center",
     borderWidth: 1,
     borderColor: ClaudeTheme.colors.borderStrong,
@@ -192,13 +192,13 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   saveBtn: {
-    backgroundColor: ClaudeTheme.colors.accentTerracotta,
-    paddingVertical: 14,
-    borderRadius: 12,
+    backgroundColor: ClaudeTheme.colors.buttonPrimary,
+    paddingVertical: 15,
+    borderRadius: ClaudeTheme.radii.pill,
     alignItems: "center",
   },
   saveBtnText: {
-    color: "#ffffff",
+    color: ClaudeTheme.colors.onButtonPrimary,
     fontSize: 15,
     fontWeight: "600",
   },

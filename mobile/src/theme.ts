@@ -1,35 +1,44 @@
 import { Platform } from "react-native";
 
 /**
- * True-AMOLED DarkTheme (#000000 canvas) with warm terracotta & ivory accents.
+ * "Iridescent Orb" dark theme, reverse-engineered from the Halal Lab
+ * "AI Assistant – Dark Mobile App" Dribbble shot: stacked charcoal surfaces,
+ * monochrome primary actions, and a single iridescent accent family.
+ * The canvas stays true-AMOLED #000000.
  */
 export const ClaudeTheme = {
   colors: {
     bgCanvas: "#000000",
-    bgElevated: "#0C0C0B",
-    bgSurface: "#141413",
-    bgUserBubble: "#181715",
-    bgCode: "#050505",
-    bgCodeHeader: "#111110",
-    borderSubtle: "#1F1E1C",
-    borderStrong: "#2E2C28",
-    textPrimary: "#F4F3EE",
-    textSecondary: "#B0ADA5",
-    textMuted: "#7E7B73",
-    accentTerracotta: "#D97757",
-    accentTerracottaPressed: "#C46344",
-    accentIvory: "#F4F3EE",
-    danger: "#E05252",
-    dangerBg: "rgba(224, 82, 82, 0.14)",
+    bgElevated: "#141416",
+    bgSurface: "#1E1E21",
+    bgUserBubble: "#26262A",
+    bgCode: "#0A0A0B",
+    bgCodeHeader: "#151517",
+    borderSubtle: "#232326",
+    borderStrong: "#34343A",
+    textPrimary: "#F5F5F7",
+    textSecondary: "#A1A1A8",
+    textMuted: "#6C6C74",
+    accent: "#B9A2FF",
+    accentPressed: "#9D84F0",
+    // Monochrome primary button (white pill, near-black label).
+    buttonPrimary: "#F5F5F7",
+    onButtonPrimary: "#0A0A0B",
+    danger: "#F26D6D",
+    dangerBg: "rgba(242, 109, 109, 0.14)",
     success: "#34D399",
     successBg: "rgba(52, 211, 153, 0.12)",
   },
+  // Iridescent rim of the assistant orb, in sweep order.
+  orb: {
+    cyan: "#5EE7FF",
+    violet: "#8B5CF6",
+    pink: "#F472B6",
+    amber: "#FBBF77",
+    core: "#18161F",
+    halo: "rgba(139, 92, 246, 0.30)",
+  },
   fonts: {
-    serif: Platform.select({
-      ios: "Georgia",
-      android: "serif",
-      default: "serif",
-    }),
     sans: Platform.select({
       ios: "System",
       android: "sans-serif",
@@ -42,9 +51,9 @@ export const ClaudeTheme = {
     }),
   },
   radii: {
-    sm: 8,
-    md: 14,
-    lg: 20,
-    pill: 26,
+    sm: 10,
+    md: 16,
+    lg: 24,
+    pill: 999,
   },
 } as const;

@@ -81,6 +81,18 @@ app.get("/health", (_req, res) => {
   });
 });
 
+app.get("/app/version", (_req, res) => {
+  const buildFile = path.join(config.dataDir, "build.txt");
+  let build = 1;
+  if (fs.existsSync(buildFile)) {
+    const parsed = Number.parseInt(fs.readFileSync(buildFile, "utf8").trim(), 10);
+    if (Number.isFinite(parsed) && parsed > 0) {
+      build = parsed;
+    }
+  }
+  res.json({ build, url: "/app/myclaude.apk" });
+});
+
 app.get("/app/myclaude.apk", (_req, res) => {
   const apkPath = path.join(config.dataDir, "myclaude.apk");
   if (!fs.existsSync(apkPath)) {

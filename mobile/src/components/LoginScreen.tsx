@@ -3,7 +3,6 @@ import * as Haptics from "expo-haptics";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  Image,
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
@@ -15,6 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { loginWithEmail } from "../api";
 import { ClaudeTheme } from "../theme";
+import { AssistantOrb } from "./AssistantOrb";
 import type { AuthUser } from "../types";
 
 interface Props {
@@ -56,7 +56,7 @@ export function LoginScreen({ serverUrl, onSuccess, onOpenSettings }: Props) {
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <View style={styles.topBar}>
         <TouchableOpacity onPress={onOpenSettings} hitSlop={10} style={styles.gearBtn}>
-          <Ionicons name="settings-outline" size={22} color="#9ca3af" />
+          <Ionicons name="settings-outline" size={20} color={ClaudeTheme.colors.textPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -65,10 +65,7 @@ export function LoginScreen({ serverUrl, onSuccess, onOpenSettings }: Props) {
         behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <View style={styles.brand}>
-          <Image
-            source={require("../../assets/icon.png")}
-            style={styles.logo}
-          />
+          <AssistantOrb size={96} streaming={loading} />
           <Text style={styles.title}>myClaude</Text>
           <Text style={styles.subtitle}>Sign in to your Oracle AI workspace</Text>
         </View>
@@ -76,7 +73,7 @@ export function LoginScreen({ serverUrl, onSuccess, onOpenSettings }: Props) {
         <View style={styles.card}>
           {error && (
             <View style={styles.errorBox}>
-              <Ionicons name="alert-circle-outline" size={16} color="#fca5a5" />
+              <Ionicons name="alert-circle-outline" size={16} color={ClaudeTheme.colors.danger} />
               <Text style={styles.errorText}>{error}</Text>
             </View>
           )}
@@ -87,7 +84,7 @@ export function LoginScreen({ serverUrl, onSuccess, onOpenSettings }: Props) {
             value={email}
             onChangeText={setEmail}
             placeholder="you@example.com"
-            placeholderTextColor="#6b7280"
+            placeholderTextColor={ClaudeTheme.colors.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="email-address"
@@ -102,7 +99,7 @@ export function LoginScreen({ serverUrl, onSuccess, onOpenSettings }: Props) {
               value={password}
               onChangeText={setPassword}
               placeholder="Enter password"
-              placeholderTextColor="#6b7280"
+              placeholderTextColor={ClaudeTheme.colors.textMuted}
               secureTextEntry={!showPassword}
               autoCapitalize="none"
               autoCorrect={false}
@@ -118,7 +115,7 @@ export function LoginScreen({ serverUrl, onSuccess, onOpenSettings }: Props) {
               <Ionicons
                 name={showPassword ? "eye-off-outline" : "eye-outline"}
                 size={20}
-                color="#9ca3af"
+                color={ClaudeTheme.colors.textMuted}
               />
             </TouchableOpacity>
           </View>
@@ -129,7 +126,7 @@ export function LoginScreen({ serverUrl, onSuccess, onOpenSettings }: Props) {
             disabled={loading}
           >
             {loading ? (
-              <ActivityIndicator color="#ffffff" />
+              <ActivityIndicator color={ClaudeTheme.colors.onButtonPrimary} />
             ) : (
               <Text style={styles.loginBtnText}>Sign In</Text>
             )}
@@ -152,7 +149,12 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   gearBtn: {
-    padding: 8,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: ClaudeTheme.colors.bgSurface,
+    justifyContent: "center",
+    alignItems: "center",
   },
   body: {
     flex: 1,
@@ -162,19 +164,15 @@ const styles = StyleSheet.create({
   },
   brand: {
     alignItems: "center",
-    marginBottom: 28,
-  },
-  logo: {
-    width: 84,
-    height: 84,
-    borderRadius: 22,
-    marginBottom: 14,
+    marginBottom: 32,
+    gap: 6,
   },
   title: {
     color: ClaudeTheme.colors.textPrimary,
-    fontSize: 30,
-    fontWeight: "600",
-    fontFamily: ClaudeTheme.fonts.serif,
+    marginTop: 40,
+    fontSize: 28,
+    fontWeight: "500",
+    fontFamily: ClaudeTheme.fonts.sans,
     letterSpacing: -0.3,
   },
   subtitle: {
@@ -184,7 +182,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: ClaudeTheme.colors.bgElevated,
-    borderRadius: 20,
+    borderRadius: ClaudeTheme.radii.lg,
     borderWidth: 1,
     borderColor: ClaudeTheme.colors.borderSubtle,
     padding: 20,
@@ -197,13 +195,13 @@ const styles = StyleSheet.create({
     backgroundColor: ClaudeTheme.colors.dangerBg,
     borderColor: ClaudeTheme.colors.danger,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: ClaudeTheme.radii.md,
     padding: 10,
     marginBottom: 4,
   },
   errorText: {
     flex: 1,
-    color: "#fecaca",
+    color: ClaudeTheme.colors.danger,
     fontSize: 13,
   },
   label: {
@@ -215,9 +213,9 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: ClaudeTheme.colors.bgSurface,
     color: ClaudeTheme.colors.textPrimary,
-    borderRadius: 12,
+    borderRadius: ClaudeTheme.radii.md,
     borderWidth: 1,
-    borderColor: ClaudeTheme.colors.borderStrong,
+    borderColor: ClaudeTheme.colors.borderSubtle,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
@@ -226,9 +224,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: ClaudeTheme.colors.bgSurface,
-    borderRadius: 12,
+    borderRadius: ClaudeTheme.radii.md,
     borderWidth: 1,
-    borderColor: ClaudeTheme.colors.borderStrong,
+    borderColor: ClaudeTheme.colors.borderSubtle,
   },
   passwordInput: {
     flex: 1,
@@ -241,9 +239,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   loginBtn: {
-    backgroundColor: ClaudeTheme.colors.accentTerracotta,
-    borderRadius: 14,
-    paddingVertical: 14,
+    backgroundColor: ClaudeTheme.colors.buttonPrimary,
+    borderRadius: ClaudeTheme.radii.pill,
+    paddingVertical: 15,
     alignItems: "center",
     marginTop: 10,
   },
@@ -251,7 +249,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   loginBtnText: {
-    color: "#ffffff",
+    color: ClaudeTheme.colors.onButtonPrimary,
     fontSize: 16,
     fontWeight: "600",
   },

@@ -6,7 +6,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 import { ClaudeTheme } from "../theme";
 import type { Message } from "../types";
-import { ClaudeSpark } from "./ClaudeSpark";
+import { AssistantOrb } from "./AssistantOrb";
 
 interface Props {
   message: Message;
@@ -86,7 +86,7 @@ export function MessageBubble({ message, isStreaming }: Props) {
                         : "document-outline"
                     }
                     size={13}
-                    color={ClaudeTheme.colors.accentTerracotta}
+                    color={ClaudeTheme.colors.accent}
                   />
                   <Text style={styles.attText} numberOfLines={1}>
                     {att.originalName}
@@ -110,7 +110,7 @@ export function MessageBubble({ message, isStreaming }: Props) {
     >
       <View style={styles.assistantHeader}>
         <View style={styles.assistantBrand}>
-          <ClaudeSpark size={16} streaming={Boolean(isStreaming)} />
+          <AssistantOrb size={18} streaming={Boolean(isStreaming)} />
           <Text style={styles.assistantLabel}>Claude</Text>
         </View>
         {!isStreaming && message.content.length > 0 && (
@@ -124,7 +124,7 @@ export function MessageBubble({ message, isStreaming }: Props) {
               size={15}
               color={
                 copiedId === "full"
-                  ? ClaudeTheme.colors.accentTerracotta
+                  ? ClaudeTheme.colors.accent
                   : ClaudeTheme.colors.textMuted
               }
             />
@@ -150,7 +150,7 @@ export function MessageBubble({ message, isStreaming }: Props) {
                     size={13}
                     color={
                       copiedId === `code-${idx}`
-                        ? ClaudeTheme.colors.accentTerracotta
+                        ? ClaudeTheme.colors.accent
                         : ClaudeTheme.colors.textSecondary
                     }
                   />
@@ -185,12 +185,10 @@ const styles = StyleSheet.create({
   userBubble: {
     maxWidth: "84%",
     backgroundColor: ClaudeTheme.colors.bgUserBubble,
-    borderRadius: 20,
-    borderBottomRightRadius: 6,
+    borderRadius: 22,
+    borderBottomRightRadius: 8,
     paddingHorizontal: 16,
     paddingVertical: 11,
-    borderWidth: 1,
-    borderColor: ClaudeTheme.colors.borderSubtle,
   },
   userText: {
     color: ClaudeTheme.colors.textPrimary,
@@ -214,9 +212,9 @@ const styles = StyleSheet.create({
   },
   assistantLabel: {
     color: ClaudeTheme.colors.textSecondary,
-    fontSize: 12.5,
-    fontWeight: "600",
-    letterSpacing: 0.2,
+    fontSize: 13,
+    fontWeight: "500",
+    letterSpacing: 0.1,
   },
   copyIconBtn: {
     padding: 2,
@@ -239,12 +237,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: ClaudeTheme.colors.bgElevated,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: ClaudeTheme.colors.borderSubtle,
+    backgroundColor: ClaudeTheme.colors.bgSurface,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: ClaudeTheme.radii.pill,
     maxWidth: 210,
   },
   attText: {
@@ -254,7 +250,7 @@ const styles = StyleSheet.create({
   codeBlock: {
     marginVertical: 8,
     backgroundColor: ClaudeTheme.colors.bgCode,
-    borderRadius: 12,
+    borderRadius: ClaudeTheme.radii.md,
     borderWidth: 1,
     borderColor: ClaudeTheme.colors.borderSubtle,
     overflow: "hidden",

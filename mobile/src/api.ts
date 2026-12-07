@@ -49,6 +49,18 @@ export async function checkHealth(config: ServerConfig): Promise<HealthResponse>
   return data as HealthResponse;
 }
 
+export async function checkAppVersion(
+  serverUrl: string
+): Promise<{ build: number; url: string }> {
+  const cleanUrl = serverUrl.trim().replace(/\/+$/, "");
+  const res = await fetch(`${cleanUrl}/app/version`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || typeof data?.build !== "number") {
+    throw new Error("Failed to check app version");
+  }
+  return data as { build: number; url: string };
+}
+
 export async function loginWithEmail(
   serverUrl: string,
   email: string,

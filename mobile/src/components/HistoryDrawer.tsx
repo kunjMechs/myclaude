@@ -49,7 +49,7 @@ export function HistoryDrawer({
           <View style={styles.topRow}>
             <Text style={styles.title}>Conversations</Text>
             <TouchableOpacity onPress={onClose} hitSlop={10}>
-              <Ionicons name="close" size={24} color="#e5e7eb" />
+              <Ionicons name="close" size={22} color={ClaudeTheme.colors.textPrimary} />
             </TouchableOpacity>
           </View>
 
@@ -60,7 +60,7 @@ export function HistoryDrawer({
               onClose();
             }}
           >
-            <Ionicons name="add-circle-outline" size={20} color="#fff" />
+            <Ionicons name="add" size={20} color={ClaudeTheme.colors.onButtonPrimary} />
             <Text style={styles.newBtnText}>New Chat</Text>
           </TouchableOpacity>
 
@@ -96,7 +96,7 @@ export function HistoryDrawer({
                     hitSlop={10}
                     style={styles.deleteBtn}
                   >
-                    <Ionicons name="trash-outline" size={18} color="#9ca3af" />
+                    <Ionicons name="trash-outline" size={17} color={ClaudeTheme.colors.textMuted} />
                   </TouchableOpacity>
                 </TouchableOpacity>
               );
@@ -116,7 +116,7 @@ export function HistoryDrawer({
                 onOpenSettings();
               }}
             >
-              <Ionicons name="settings-outline" size={20} color="#d1d5db" />
+              <Ionicons name="settings-outline" size={20} color={ClaudeTheme.colors.textSecondary} />
               <Text style={styles.settingsText}>Server Settings</Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -126,7 +126,7 @@ export function HistoryDrawer({
                 onLogout();
               }}
             >
-              <Ionicons name="log-out-outline" size={20} color="#fca5a5" />
+              <Ionicons name="log-out-outline" size={20} color={ClaudeTheme.colors.danger} />
               <Text style={styles.logoutText}>Sign Out</Text>
             </TouchableOpacity>
           </View>
@@ -147,8 +147,8 @@ const styles = StyleSheet.create({
     width: "82%",
     maxWidth: 340,
     backgroundColor: ClaudeTheme.colors.bgElevated,
-    borderRightWidth: 1,
-    borderRightColor: ClaudeTheme.colors.borderSubtle,
+    borderTopRightRadius: ClaudeTheme.radii.lg,
+    borderBottomRightRadius: ClaudeTheme.radii.lg,
     paddingHorizontal: 16,
   },
   outside: {
@@ -162,22 +162,23 @@ const styles = StyleSheet.create({
   },
   title: {
     color: ClaudeTheme.colors.textPrimary,
-    fontSize: 21,
-    fontWeight: "600",
-    fontFamily: ClaudeTheme.fonts.serif,
+    fontSize: 22,
+    fontWeight: "500",
+    letterSpacing: -0.3,
+    fontFamily: ClaudeTheme.fonts.sans,
   },
   newBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: ClaudeTheme.colors.accentTerracotta,
-    paddingVertical: 12,
-    borderRadius: 14,
+    backgroundColor: ClaudeTheme.colors.buttonPrimary,
+    paddingVertical: 13,
+    borderRadius: ClaudeTheme.radii.pill,
     marginBottom: 14,
   },
   newBtnText: {
-    color: "#ffffff",
+    color: ClaudeTheme.colors.onButtonPrimary,
     fontSize: 15,
     fontWeight: "600",
   },
@@ -192,16 +193,16 @@ const styles = StyleSheet.create({
   item: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+    borderRadius: ClaudeTheme.radii.md,
     marginBottom: 6,
-    backgroundColor: ClaudeTheme.colors.bgSurface,
+    borderWidth: 1,
+    borderColor: "transparent",
   },
   itemActive: {
-    borderWidth: 1,
-    borderColor: ClaudeTheme.colors.accentTerracotta,
-    backgroundColor: "#2B2623",
+    backgroundColor: ClaudeTheme.colors.bgSurface,
+    borderColor: ClaudeTheme.colors.borderStrong,
   },
   itemBody: {
     flex: 1,
@@ -209,8 +210,8 @@ const styles = StyleSheet.create({
   },
   itemTitle: {
     color: ClaudeTheme.colors.textPrimary,
-    fontSize: 14,
-    fontWeight: "600",
+    fontSize: 14.5,
+    fontWeight: "500",
   },
   itemPreview: {
     color: ClaudeTheme.colors.textMuted,
@@ -249,7 +250,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   logoutText: {
-    color: "#fca5a5",
+    color: ClaudeTheme.colors.danger,
     fontSize: 15,
     fontWeight: "500",
   },
